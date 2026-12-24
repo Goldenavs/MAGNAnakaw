@@ -1,61 +1,72 @@
-import { Tabs, useRouter } from 'expo-router';
+import { type Href, Tabs, usePathname, useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookOpen, Calendar, Gauge, Plus, SlidersHorizontal } from 'lucide-react-native';
 import { colors } from '@/theme/tokens';
 
 const TAB_META = [
-  { name: 'index', label: 'Index', Icon: Gauge },
-  { name: 'grades', label: 'Grades', Icon: SlidersHorizontal },
-  { name: 'review', label: 'Review', Icon: BookOpen },
-  { name: 'radar', label: 'Radar', Icon: Calendar },
+  {
+    name: 'index',
+    label: 'Home',
+    href: '/' as Href,
+    match: ['/', '/index'],
+    Icon: Gauge,
+  },
+  {
+    name: 'grades',
+    label: 'Grades',
+    href: '/(tabs)/grades' as Href,
+    match: ['/grades'],
+    Icon: SlidersHorizontal,
+  },
+  {
+    name: 'review',
+    label: 'Review',
+    href: '/(tabs)/review' as Href,
+    match: ['/review'],
+    Icon: BookOpen,
+  },
+  {
+    name: 'radar',
+    label: 'Radar',
+    href: '/(tabs)/radar' as Href,
+    match: ['/radar'],
+    Icon: Calendar,
+  },
 ] as const;
 
-interface InstrumentTabBarProps {
-  state: {
-    index: number;
-    routes: readonly { name: string }[];
-  };
-  navigation: {
-    navigate: (name: string) => void;
-  };
-}
-
-function InstrumentTabBar({ state, navigation }: InstrumentTabBarProps) {
+function CalmTabBar() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const pathname = usePathname();
 
   return (
     <View
-      style={{ paddingBottom: Math.max(insets.bottom, 8) }}
-      className="bg-bg border-t border-border flex-row items-stretch"
+      style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+      className="bg-bg px-4 pt-3 flex-row items-center gap-1"
     >
-      {TAB_META.map((tab, idx) => {
-        const focused = state.index === idx;
+      {TAB_META.map((tab) => {
+        const focused = (tab.match as readonly string[]).includes(pathname);
         const Icon = tab.Icon;
 
         return (
           <Pressable
             key={tab.name}
             onPress={() => {
-              const route = state.routes[idx];
-              if (!focused && route) {
-                navigation.navigate(route.name);
+              if (!focused) {
+                router.navigate(tab.href);
               }
             }}
-            className="flex-1 pt-3 pb-2 items-center justify-center relative"
+            className="flex-1 py-1.5 items-center justify-center active:opacity-70"
           >
-            {focused ? (
-              <View className="absolute top-0 left-3 right-3 h-[2px] bg-accent" />
-            ) : null}
             <Icon
-              size={18}
+              size={20}
               strokeWidth={1.75}
-              color={focused ? colors.textPrimary : colors.textDim}
+              color={focused ? colors.accent : colors.textDim}
             />
             <Text
-              className={`font-mono text-[10px] mt-1 tracking-wider uppercase ${
-                focused ? 'text-text-primary' : 'text-text-dim'
+              className={`font-sans-medium text-[11px] mt-1 ${
+                focused ? 'text-accent' : 'text-text-dim'
               }`}
             >
               {tab.label}
@@ -64,13 +75,12 @@ function InstrumentTabBar({ state, navigation }: InstrumentTabBarProps) {
         );
       })}
 
-      {/* Thumb-zone Quick-Log trigger */}
       <Pressable
-        onPress={() => router.push('/quick-log')}
+        onPress={() => router.push('/quick-log' as Href)}
         accessibilityLabel="Quick Log"
-        className="w-16 bg-accent items-center justify-center active:bg-accent-secondary"
+        className="w-11 h-11 ml-1 rounded-xl bg-accent items-center justify-center active:opacity-80"
       >
-        <Plus size={22} strokeWidth={2.25} color={colors.background} />
+        <Plus size={20} strokeWidth={2.25} color={colors.background} />
       </Pressable>
     </View>
   );
@@ -78,12 +88,7 @@ function InstrumentTabBar({ state, navigation }: InstrumentTabBarProps) {
 
 export default function TabsLayout() {
   return (
-    <Tabs
-      screenOptions={{ headerShown: false }}
-      tabBar={(props) => (
-        <InstrumentTabBar {...(props as unknown as InstrumentTabBarProps)} />
-      )}
-    >
+    <Tabs screenOptions={{ headerShown: false }} tabBar={() => <CalmTabBar />}>
       <Tabs.Screen name="index" />
       <Tabs.Screen name="grades" />
       <Tabs.Screen name="review" />

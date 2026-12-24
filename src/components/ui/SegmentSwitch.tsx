@@ -19,25 +19,24 @@ export function SegmentSwitch<T extends string>({
   className = '',
 }: SegmentSwitchProps<T>) {
   return (
-    <View className={`flex-row border-b border-border ${className}`}>
+    <View className={`flex-row bg-surface rounded-xl p-1 ${className}`}>
       {options.map((opt) => {
         const active = opt.value === value;
         return (
           <Pressable
             key={opt.value}
             onPress={() => onChange(opt.value)}
-            className="flex-1 py-3 items-center justify-center relative"
+            className={`flex-1 py-2 rounded-lg items-center justify-center ${
+              active ? 'bg-[#1E2532]' : ''
+            }`}
           >
             <Text
-              className={`font-mono-medium text-xs tracking-wider uppercase ${
+              className={`font-sans-medium text-sm ${
                 active ? 'text-text-primary' : 'text-text-muted'
               }`}
             >
               {opt.label}
             </Text>
-            {active ? (
-              <View className="absolute bottom-0 left-0 right-0 h-[2px] bg-accent" />
-            ) : null}
           </Pressable>
         );
       })}

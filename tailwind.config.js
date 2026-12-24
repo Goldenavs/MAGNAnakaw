@@ -6,8 +6,8 @@ module.exports = {
     extend: {
       colors: {
         bg: '#0B0D10',
-        surface: '#11151B',
-        elevated: '#181E27',
+        surface: '#13171E',
+        elevated: '#1B212C',
         accent: '#FF6B00',
         'accent-secondary': '#FF9E44',
         border: '#232B36',

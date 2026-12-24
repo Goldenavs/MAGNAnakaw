@@ -1,10 +1,10 @@
 /**
- * MAGNAnakaw — Swiss Telemetry / OLED Dark Design Tokens
+ * MAGNAnakaw — Calm Obsidian Minimal / OLED Dark Design Tokens
  */
 export const colors = {
   background: '#0B0D10',
-  surface: '#11151B',
-  elevated: '#181E27',
+  surface: '#13171E',
+  elevated: '#1B212C',
   accent: '#FF6B00',
   accentSecondary: '#FF9E44',
   border: '#232B36',
