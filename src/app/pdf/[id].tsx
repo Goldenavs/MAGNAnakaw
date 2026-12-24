@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, ChevronLeft, ChevronRight, Tag } from 'lucide-react-native';
-import { Rule } from '@/components/ui/Rule';
+import { ArrowLeft } from 'lucide-react-native';
 import { MOCK_PDFS, type PdfDocUi } from '@/data/mockUi';
 import { colors } from '@/theme/tokens';
 
@@ -14,8 +13,8 @@ const DOC_TAGS: readonly PdfDocUi['tag'][] = [
   'Formula Sheet',
 ];
 
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
+function cleanPdfTitle(filename: string): string {
+  return filename.replace(/\.pdf$/i, '').replace(/_/g, ' ');
 }
 
 export default function PdfViewerScreen() {
@@ -30,10 +29,8 @@ export default function PdfViewerScreen() {
 
   const [page, setPage] = useState(1);
   const [tag, setTag] = useState<PdfDocUi['tag']>(doc.tag);
-  const [trackWidth, setTrackWidth] = useState(0);
 
   const totalPages = doc.pages;
-  const progressPct = totalPages > 1 ? ((page - 1) / (totalPages - 1)) * 100 : 100;
 
   const cycleTag = () => {
     const idx = DOC_TAGS.indexOf(tag);
@@ -43,202 +40,140 @@ export default function PdfViewerScreen() {
   const handlePrev = () => setPage((p) => Math.max(1, p - 1));
   const handleNext = () => setPage((p) => Math.min(totalPages, p + 1));
 
-  const handleTrackPress = (locationX: number) => {
-    if (trackWidth <= 0 || totalPages <= 1) return;
-    const ratio = Math.min(1, Math.max(0, locationX / trackWidth));
-    const targetPage = Math.round(ratio * (totalPages - 1)) + 1;
-    setPage(targetPage);
-  };
-
-  // Deterministic line widths per page so scrubbing feels responsive
   const lineWidths = useMemo(() => {
-    const seed = page * 17;
+    const seed = page * 13;
     return [
-      `${78 + (seed % 18)}%`,
-      `${62 + ((seed * 3) % 30)}%`,
-      `${84 + ((seed * 5) % 12)}%`,
-      `${50 + ((seed * 7) % 35)}%`,
-      `${72 + ((seed * 11) % 22)}%`,
+      `${74 + (seed % 20)}%`,
+      `${58 + ((seed * 3) % 32)}%`,
+      `${82 + ((seed * 5) % 14)}%`,
+      `${48 + ((seed * 7) % 36)}%`,
+      `${68 + ((seed * 11) % 24)}%`,
     ] as const;
   }, [page]);
 
   return (
     <View style={{ paddingTop: insets.top }} className="flex-1 bg-bg">
-      {/* Top reader chrome */}
-      <View className="flex-row items-center px-4 py-3 gap-3">
-        <Pressable
-          onPress={() => router.back()}
-          hitSlop={8}
-          accessibilityLabel="Back"
-          className="w-9 h-9 items-center justify-center border border-border active:bg-surface"
-        >
-          <ArrowLeft size={17} strokeWidth={1.75} color={colors.textPrimary} />
-        </Pressable>
+      {/* Quiet top bar */}
+      <View className="flex-row items-center justify-between px-6 pt-4 pb-4 gap-4">
+        <View className="flex-row items-center gap-3.5 flex-1">
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={12}
+            accessibilityLabel="Back"
+            className="w-9 h-9 rounded-xl bg-[#13171E] items-center justify-center active:bg-[#1B212C]"
+          >
+            <ArrowLeft size={18} strokeWidth={1.75} color={colors.textPrimary} />
+          </Pressable>
 
-        <View className="flex-1">
-          <Text numberOfLines={1} className="font-sans-medium text-sm text-text-primary">
-            {doc.title}
-          </Text>
-          <Text className="font-mono text-[10px] text-text-muted mt-0.5 uppercase">
-            {`${doc.subjectCode} · ${doc.sizeMb} · OFFLINE`}
-          </Text>
+          <View className="flex-1">
+            <Text
+              numberOfLines={1}
+              className="font-sans-semibold text-[15px] text-text-primary"
+            >
+              {cleanPdfTitle(doc.title)}
+            </Text>
+            <View className="flex-row items-center gap-2 mt-0.5">
+              <View
+                style={{ backgroundColor: doc.colorHex }}
+                className="w-1.5 h-1.5 rounded-full"
+              />
+              <Text className="font-sans text-xs text-text-muted">{doc.subjectCode}</Text>
+            </View>
+          </View>
         </View>
 
-        <Pressable
-          onPress={cycleTag}
-          className="flex-row items-center gap-1.5 px-2.5 py-1.5 border border-border active:bg-surface"
-        >
-          <Tag size={12} strokeWidth={1.75} color={colors.accent} />
-          <Text className="font-mono text-[10px] uppercase text-text-primary">
+        <Pressable onPress={cycleTag} hitSlop={10} className="py-1 active:opacity-70">
+          <Text className="font-sans-medium text-xs text-text-muted">
             {tag === 'Formula Sheet' ? 'Formula' : tag}
           </Text>
         </Pressable>
-
-        <View className="pl-1 items-end">
-          <Text className="font-mono-semibold text-xs text-text-primary">
-            {`${page} / ${totalPages}`}
-          </Text>
-        </View>
       </View>
 
-      <Rule strong />
-
-      {/* Dark paper preview canvas */}
-      <View className="flex-1 px-5 py-5 justify-center">
-        <View className="flex-1 bg-surface border border-border overflow-hidden relative">
-          {/* 3px top subject accent rail */}
-          <View style={{ backgroundColor: doc.colorHex }} className="h-[3px] w-full" />
-
-          {/* Large subtle page watermark */}
+      {/* Calm dark reading canvas */}
+      <View className="flex-1 px-6 py-2 justify-center">
+        <View className="flex-1 rounded-2xl bg-[#13171E] p-7 justify-between overflow-hidden relative">
+          {/* Quiet page watermark */}
           <View
             pointerEvents="none"
             className="absolute inset-0 items-center justify-center"
           >
-            <Text className="font-mono-bold text-[112px] text-hairline tracking-tighter">
-              {pad2(page)}
+            <Text className="font-mono-semibold text-[96px] text-white/[0.03]">
+              {page}
             </Text>
           </View>
 
-          {/* Document sheet header telemetry */}
-          <View className="flex-row items-center justify-between px-5 pt-4 pb-3 border-b border-hairline">
-            <Text className="font-mono text-[10px] tracking-wider uppercase text-text-dim">
-              {`SHEET ${pad2(page)} OF ${pad2(totalPages)}`}
-            </Text>
-            <Text className="font-mono text-[10px] tracking-wider uppercase text-text-dim">
-              {doc.addedAt}
-            </Text>
-          </View>
-
-          {/* Clean schematic placeholder content */}
-          <View className="flex-1 px-6 py-6 justify-between">
-            <View>
-              {/* Section title placeholder */}
-              <View className="flex-row items-center gap-2 mb-4">
-                <View style={{ backgroundColor: doc.colorHex }} className="w-2 h-2" />
-                <View className="h-2.5 w-44 bg-border" />
-              </View>
-
-              {/* Paragraph schematic lines */}
-              <View className="gap-2.5">
-                {lineWidths.slice(0, 3).map((w, idx) => (
-                  <View
-                    key={`p1-${idx}`}
-                    style={{ width: w }}
-                    className="h-[3px] bg-hairline"
-                  />
-                ))}
-              </View>
+          <View>
+            <View className="flex-row items-center gap-2.5 mb-6">
+              <View
+                style={{ backgroundColor: doc.colorHex }}
+                className="w-1.5 h-1.5 rounded-full opacity-80"
+              />
+              <View className="h-2 w-36 rounded-full bg-[#1B212C]" />
             </View>
 
-            {/* Formula / schematic block */}
-            <View className="border border-border bg-bg/70 p-4">
-              <View className="flex-row items-center justify-between mb-3">
-                <Text className="font-mono text-[10px] uppercase text-text-muted">
-                  {`FIG ${page}.1 · ${doc.subjectCode}`}
-                </Text>
-                <Text className="font-mono text-[10px] uppercase text-text-dim">
-                  {tag}
-                </Text>
-              </View>
-              <View className="h-[1px] bg-hairline mb-3" />
-              <View className="gap-2">
-                <View className="h-[4px] w-3/4 bg-border" />
-                <View className="h-[4px] w-1/2 bg-hairline" />
-              </View>
-            </View>
-
-            {/* Lower paragraph schematic lines */}
-            <View className="gap-2.5">
-              {lineWidths.slice(2).map((w, idx) => (
+            <View className="gap-3.5">
+              {lineWidths.slice(0, 3).map((w, idx) => (
                 <View
-                  key={`p2-${idx}`}
+                  key={`top-${idx}`}
                   style={{ width: w }}
-                  className="h-[3px] bg-hairline"
+                  className="h-1.5 rounded-full bg-white/[0.05]"
                 />
               ))}
             </View>
           </View>
 
-          {/* Sheet footer */}
-          <View className="flex-row items-center justify-between px-5 py-2.5 border-t border-hairline">
-            <Text className="font-mono text-[10px] text-text-dim uppercase">
-              OLED PAPER · 100%
-            </Text>
-            <Text className="font-mono text-[10px] text-text-dim">
-              {`${pad2(page)} / ${pad2(totalPages)}`}
-            </Text>
+          {/* Soft tonal figure block */}
+          <View className="rounded-xl bg-[#1B212C]/60 p-5 gap-3">
+            <View className="h-2 w-2/3 rounded-full bg-white/[0.08]" />
+            <View className="h-1.5 w-1/2 rounded-full bg-white/[0.05]" />
+          </View>
+
+          <View className="gap-3.5">
+            {lineWidths.slice(2).map((w, idx) => (
+              <View
+                key={`bot-${idx}`}
+                style={{ width: w }}
+                className="h-1.5 rounded-full bg-white/[0.05]"
+              />
+            ))}
           </View>
         </View>
       </View>
 
-      {/* Bottom thumb-zone page scrubber */}
+      {/* Minimal bottom pager: Prev · 1 / 6 · Next */}
       <View
-        style={{ paddingBottom: Math.max(insets.bottom, 12) }}
-        className="border-t border-border bg-bg px-4 pt-3"
+        style={{ paddingBottom: Math.max(insets.bottom, 16) }}
+        className="px-6 pt-5 flex-row items-center justify-center gap-7"
       >
-        <View className="flex-row items-center gap-3">
-          <Pressable
-            onPress={handlePrev}
-            disabled={page <= 1}
-            className={`flex-row items-center gap-1 px-3 py-2.5 border border-border active:bg-surface ${
-              page <= 1 ? 'opacity-35' : ''
-            }`}
-          >
-            <ChevronLeft size={15} strokeWidth={1.75} color={colors.textPrimary} />
-            <Text className="font-mono-medium text-xs uppercase text-text-primary">
-              Prev
-            </Text>
-          </Pressable>
+        <Pressable
+          onPress={handlePrev}
+          disabled={page <= 1}
+          hitSlop={12}
+          className={`py-2 px-3 rounded-xl active:bg-[#13171E] ${
+            page <= 1 ? 'opacity-30' : ''
+          }`}
+        >
+          <Text className="font-sans-medium text-sm text-text-primary">Prev</Text>
+        </Pressable>
 
-          {/* Hairline scrub track */}
-          <Pressable
-            onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
-            onPress={(e) => handleTrackPress(e.nativeEvent.locationX)}
-            className="flex-1 py-4 justify-center"
-            accessibilityLabel="Page Scrubber"
-          >
-            <View className="h-[2px] w-full bg-border relative">
-              <View style={{ width: `${progressPct}%` }} className="h-full bg-accent" />
-              <View
-                style={{ left: `${progressPct}%`, marginLeft: -4 }}
-                className="absolute -top-[5px] w-2 h-3 bg-text-primary"
-              />
-            </View>
-          </Pressable>
+        <Text className="font-sans text-sm text-text-dim">·</Text>
 
-          <Pressable
-            onPress={handleNext}
-            disabled={page >= totalPages}
-            className={`flex-row items-center gap-1 px-3 py-2.5 border border-border active:bg-surface ${
-              page >= totalPages ? 'opacity-35' : ''
-            }`}
-          >
-            <Text className="font-mono-medium text-xs uppercase text-text-primary">
-              Next
-            </Text>
-            <ChevronRight size={15} strokeWidth={1.75} color={colors.textPrimary} />
-          </Pressable>
-        </View>
+        <Text className="font-mono-medium text-sm text-text-muted">
+          {`${page} / ${totalPages}`}
+        </Text>
+
+        <Text className="font-sans text-sm text-text-dim">·</Text>
+
+        <Pressable
+          onPress={handleNext}
+          disabled={page >= totalPages}
+          hitSlop={12}
+          className={`py-2 px-3 rounded-xl active:bg-[#13171E] ${
+            page >= totalPages ? 'opacity-30' : ''
+          }`}
+        >
+          <Text className="font-sans-medium text-sm text-text-primary">Next</Text>
+        </Pressable>
       </View>
     </View>
   );
