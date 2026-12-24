@@ -1,4 +1,3 @@
-import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Tabs, useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,7 +11,17 @@ const TAB_META = [
   { name: 'radar', label: 'Radar', Icon: Calendar },
 ] as const;
 
-function InstrumentTabBar({ state, navigation }: BottomTabBarProps) {
+interface InstrumentTabBarProps {
+  state: {
+    index: number;
+    routes: readonly { name: string }[];
+  };
+  navigation: {
+    navigate: (name: string) => void;
+  };
+}
+
+function InstrumentTabBar({ state, navigation }: InstrumentTabBarProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -71,7 +80,9 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
-      tabBar={(props) => <InstrumentTabBar {...props} />}
+      tabBar={(props) => (
+        <InstrumentTabBar {...(props as unknown as InstrumentTabBarProps)} />
+      )}
     >
       <Tabs.Screen name="index" />
       <Tabs.Screen name="grades" />
