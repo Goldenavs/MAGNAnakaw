@@ -10,7 +10,8 @@ Everything runs **100% locally** via SQLite and on-device file storage — no ac
 
 ## Academic Target at a Glance
 
-- **Curriculum**: BS Computer Engineering (2018–2019), **193.0 total units** (176.0 completed + 17.0 final semester)
+- **Curriculum**: BS Computer Engineering (2018–2019, Software Development Track), **193.0 total units** (176.0 completed + 17.0 final semester)
+- **GWA-Counted Units**: **187.0 units** (170.0 prior + 17.0 final semester) — `NSTP111` and `NSTP112` (6.0 units) are tracked in the curriculum as non-academic subjects and excluded from semestral and cumulative GWA calculations
 - **Grading Scale**: `1.0` (lowest) to `5.0` (highest)
 - **Target**: **4.73+** final-semester GWA -> **4.60+** cumulative GWA
 - **Deficit Budget**: `17.0 × (5.00 - 4.73) = 4.59` unit-points below straight 5.0
