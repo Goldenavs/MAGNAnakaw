@@ -7,6 +7,7 @@ An offline-first iOS and Android academic tracker built with **React Native + Ex
 MAGNAnakaw runs 100% locally with no account, server, or internet connection required.
 
 ### Core Modules
+
 - **Mission Control Dashboard** — Projected cumulative GWA, final-semester GWA, distance to 4.60, "Points Left to Lose" budget bar, Next-Up Radar, and thumb-zone Quick-Log button.
 - **GWA Calculator** — Pre-seeded 193.0-unit BS Computer Engineering (2018–2019) curriculum, baseline editor, CSV import, and global Confirmed/Projected mode.
 - **Path to 4.60 Solver** — Lock expected grades to compute minimum required grades across unlocked subjects and post-midterm final-term targets, with impossible-combination detection.
@@ -18,15 +19,15 @@ MAGNAnakaw runs 100% locally with no account, server, or internet connection req
 
 ## Tech Stack
 
-| Layer | Technology |
-| --- | --- |
-| Framework | React Native + Expo (SDK 52+), TypeScript, Expo Router |
-| Styling | NativeWind (Tailwind CSS) — OLED dark mode by default |
-| Database | `expo-sqlite` (synchronous API) |
-| State | Zustand (synced with SQLite) |
-| PDF Vault | `expo-file-system`, `expo-document-picker`, `react-native-pdf` |
-| Notifications | `expo-notifications` |
-| Backup | JSON/CSV export & import via `expo-sharing` |
+| Layer         | Technology                                                     |
+| ------------- | -------------------------------------------------------------- |
+| Framework     | React Native + Expo (SDK 52+), TypeScript, Expo Router         |
+| Styling       | NativeWind (Tailwind CSS) — OLED dark mode by default          |
+| Database      | `expo-sqlite` (synchronous API)                                |
+| State         | Zustand (synced with SQLite)                                   |
+| PDF Vault     | `expo-file-system`, `expo-document-picker`, `react-native-pdf` |
+| Notifications | `expo-notifications`                                           |
+| Backup        | JSON/CSV export & import via `expo-sharing`                    |
 
 ## Branching Strategy
 

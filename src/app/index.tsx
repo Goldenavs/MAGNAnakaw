@@ -8,12 +8,10 @@ export default function HomePlaceholderScreen() {
         <Text className="text-accent font-mono-medium text-xs tracking-widest uppercase">
           Expo SDK 58 · Offline-First
         </Text>
-        <Text className="text-text-primary font-heading text-3xl">
-          MAGNAnakaw
-        </Text>
+        <Text className="text-text-primary font-heading text-3xl">MAGNAnakaw</Text>
         <Text className="text-text-muted font-sans text-sm leading-5">
-          Project setup complete. Ready for database schema, GWA Calculator, and
-          Path to 4.60 Solver.
+          Project setup complete. Ready for database schema, GWA Calculator, and Path to
+          4.60 Solver.
         </Text>
       </View>
     </SafeAreaView>
