@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, Check, RotateCcw, X } from 'lucide-react-native';
-import { Rule } from '@/components/ui/Rule';
+import { ArrowLeft, Check, X } from 'lucide-react-native';
 import { MOCK_QUIZZES } from '@/data/mockUi';
 import { colors } from '@/theme/tokens';
 
@@ -155,10 +154,6 @@ const MOCK_QUESTIONS_BY_QUIZ: Record<string, QuizQuestion[]> = {
   ],
 };
 
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
-}
-
 export default function QuizRunnerScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -210,116 +205,129 @@ export default function QuizRunnerScreen() {
 
   return (
     <View style={{ paddingTop: insets.top }} className="flex-1 bg-bg">
-      {/* Top bar */}
-      <View className="flex-row items-center justify-between px-4 py-3 gap-3">
-        <Pressable
-          onPress={() => router.back()}
-          hitSlop={8}
-          accessibilityLabel="Back"
-          className="w-9 h-9 items-center justify-center border border-border active:bg-surface"
-        >
-          <ArrowLeft size={17} strokeWidth={1.75} color={colors.textPrimary} />
-        </Pressable>
+      {/* Quiet top bar */}
+      <View className="flex-row items-center justify-between px-6 pt-4 pb-3 gap-3">
+        <View className="flex-row items-center gap-3.5 flex-1">
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={12}
+            accessibilityLabel="Back"
+            className="w-9 h-9 rounded-xl bg-[#13171E] items-center justify-center active:bg-[#1B212C]"
+          >
+            <ArrowLeft size={18} strokeWidth={1.75} color={colors.textPrimary} />
+          </Pressable>
 
-        <View className="flex-1">
-          <Text numberOfLines={1} className="font-sans-medium text-sm text-text-primary">
-            {quiz.title}
-          </Text>
-          <Text className="font-mono text-[10px] text-text-muted uppercase mt-0.5">
-            {quiz.subjectCode}
-          </Text>
+          <View className="flex-1">
+            <Text
+              numberOfLines={1}
+              className="font-sans-semibold text-[15px] text-text-primary"
+            >
+              {quiz.title}
+            </Text>
+            <View className="flex-row items-center gap-2 mt-0.5">
+              <View
+                style={{ backgroundColor: quiz.colorHex }}
+                className="w-1.5 h-1.5 rounded-full"
+              />
+              <Text className="font-sans text-xs text-text-muted">
+                {quiz.subjectCode}
+              </Text>
+            </View>
+          </View>
         </View>
 
-        <Text className="font-mono-semibold text-xs tracking-wider text-text-primary">
+        <Text className="font-mono-medium text-sm text-text-muted">
           {finished
-            ? `${pad2(questions.length)} / ${pad2(questions.length)}`
-            : `${pad2(index + 1)} / ${pad2(questions.length)}`}
+            ? `${questions.length} / ${questions.length}`
+            : `${index + 1} / ${questions.length}`}
         </Text>
       </View>
 
-      {/* 2px progress hairline */}
-      <View className="h-[2px] w-full bg-hairline">
-        <View
-          style={{ width: `${progressPct}%`, backgroundColor: quiz.colorHex }}
-          className="h-full"
-        />
+      {/* Calm smooth progress bar */}
+      <View className="px-6">
+        <View className="h-1 w-full rounded-full bg-[#13171E] overflow-hidden">
+          <View
+            style={{ width: `${progressPct}%`, backgroundColor: quiz.colorHex }}
+            className="h-full rounded-full opacity-85"
+          />
+        </View>
       </View>
 
       {finished ? (
         <ScrollView
           className="flex-1"
           contentContainerStyle={{
-            paddingHorizontal: 20,
-            paddingVertical: 24,
-            paddingBottom: 32,
+            paddingHorizontal: 24,
+            paddingVertical: 32,
           }}
+          showsVerticalScrollIndicator={false}
         >
-          <View className="bg-surface border border-border">
-            <View style={{ backgroundColor: quiz.colorHex }} className="h-[3px] w-full" />
-            <View className="p-6">
-              <Text className="font-mono text-[11px] uppercase tracking-wider text-text-muted">
-                {`${quiz.subjectCode} · RUN COMPLETE`}
-              </Text>
-              <Text
-                style={{
-                  color:
-                    finalScorePct >= 80
-                      ? colors.onTrack
-                      : finalScorePct >= 60
-                        ? colors.bufferZone
-                        : colors.atRisk,
-                }}
-                className="font-mono-bold text-5xl mt-2"
-              >
-                {`${finalScorePct}%`}
-              </Text>
-              <Text className="font-mono text-xs text-text-muted mt-1 uppercase">
-                {`${correctCount} / ${questions.length} CORRECT`}
-              </Text>
+          <View className="rounded-3xl bg-[#13171E] p-7">
+            <Text className="font-sans text-sm text-text-muted">Quiz complete</Text>
+            <Text
+              style={{
+                color:
+                  finalScorePct >= 80
+                    ? colors.onTrack
+                    : finalScorePct >= 60
+                      ? colors.bufferZone
+                      : colors.atRisk,
+              }}
+              className="font-mono-semibold text-5xl mt-2"
+            >
+              {`${finalScorePct}%`}
+            </Text>
+            <Text className="font-sans text-sm text-text-muted mt-1">
+              <Text className="font-mono text-sm text-text-primary">{correctCount}</Text>{' '}
+              of{' '}
+              <Text className="font-mono text-sm text-text-primary">
+                {questions.length}
+              </Text>{' '}
+              correct
+            </Text>
 
-              <Rule className="my-5" />
-
+            <View className="mt-7 rounded-2xl bg-[#1B212C]/50 overflow-hidden">
               {questions.map((q, qIdx) => {
                 const passed = results[qIdx];
                 return (
                   <View
                     key={q.id}
-                    className="flex-row items-center justify-between py-2.5 border-b border-hairline"
+                    className={`flex-row items-center justify-between px-4 py-3 ${
+                      qIdx > 0 ? 'border-t border-white/[0.04]' : ''
+                    }`}
                   >
-                    <Text className="font-mono text-xs text-text-muted">
-                      {`Q${pad2(qIdx + 1)}`}
+                    <Text className="font-sans text-sm text-text-muted">
+                      Question{' '}
+                      <Text className="font-mono text-xs text-text-muted">
+                        {qIdx + 1}
+                      </Text>
                     </Text>
                     <Text
                       style={{
                         color: passed ? colors.onTrack : colors.atRisk,
                       }}
-                      className="font-mono-semibold text-xs uppercase"
+                      className="font-sans-medium text-sm"
                     >
-                      {passed ? 'PASS' : 'MISS'}
+                      {passed ? 'Correct' : 'Missed'}
                     </Text>
                   </View>
                 );
               })}
+            </View>
 
-              <View className="flex-row gap-3 mt-6">
-                <Pressable
-                  onPress={handleRetry}
-                  className="flex-1 flex-row items-center justify-center gap-2 py-3.5 border border-border active:bg-elevated"
-                >
-                  <RotateCcw size={14} strokeWidth={1.75} color={colors.textPrimary} />
-                  <Text className="font-mono-medium text-xs uppercase text-text-primary">
-                    Retry
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => router.back()}
-                  className="flex-1 items-center justify-center py-3.5 bg-accent active:bg-accent-secondary"
-                >
-                  <Text className="font-mono-semibold text-xs uppercase text-bg">
-                    Done
-                  </Text>
-                </Pressable>
-              </View>
+            <View className="flex-row gap-3 mt-7">
+              <Pressable
+                onPress={handleRetry}
+                className="flex-1 items-center justify-center py-3.5 rounded-xl bg-[#1B212C] active:opacity-80"
+              >
+                <Text className="font-sans-medium text-sm text-text-primary">Retry</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.back()}
+                className="flex-1 items-center justify-center py-3.5 rounded-xl bg-accent active:opacity-85"
+              >
+                <Text className="font-sans-semibold text-sm text-bg">Done</Text>
+              </Pressable>
             </View>
           </View>
         </ScrollView>
@@ -328,38 +336,33 @@ export default function QuizRunnerScreen() {
           <ScrollView
             className="flex-1"
             contentContainerStyle={{
-              paddingHorizontal: 20,
-              paddingTop: 24,
+              paddingHorizontal: 24,
+              paddingTop: 32,
               paddingBottom: 32,
             }}
+            showsVerticalScrollIndicator={false}
           >
-            {/* Question prompt */}
-            <Text className="font-mono text-[11px] uppercase tracking-wider text-text-dim mb-2">
-              {`ITEM ${pad2(index + 1)}`}
-            </Text>
-            <Text className="font-sans-semibold text-[19px] leading-7 text-text-primary mb-6">
+            {/* Calm question text with breathing room */}
+            <Text className="font-sans-semibold text-[20px] leading-8 text-text-primary mb-7">
               {currentQuestion.prompt}
             </Text>
 
-            {/* Sharp A / B / C / D grid rows — NO radio circles/pills */}
-            <View className="gap-2.5">
+            {/* 4 spacious #13171E rounded-2xl option rows */}
+            <View className="gap-3">
               {currentQuestion.options.map((opt, optIdx) => {
                 const isSelected = selectedIndex === optIdx;
                 const isOptionCorrect = optIdx === currentQuestion.correctIndex;
 
-                let borderColor: string = colors.border;
-                let letterBg: string = colors.surface;
-                let letterColor: string = colors.textMuted;
+                let bgColor = '#13171E';
+                let letterColor: string = colors.textDim;
 
                 if (hasAnswered) {
                   if (isOptionCorrect) {
-                    borderColor = colors.onTrack;
-                    letterBg = colors.onTrack;
-                    letterColor = colors.background;
+                    bgColor = 'rgba(34, 197, 94, 0.14)';
+                    letterColor = colors.onTrack;
                   } else if (isSelected) {
-                    borderColor = colors.atRisk;
-                    letterBg = colors.atRisk;
-                    letterColor = colors.background;
+                    bgColor = 'rgba(239, 68, 68, 0.14)';
+                    letterColor = colors.atRisk;
                   }
                 }
 
@@ -368,76 +371,63 @@ export default function QuizRunnerScreen() {
                     key={OPTION_LETTERS[optIdx]}
                     onPress={() => handleSelectOption(optIdx)}
                     disabled={hasAnswered}
-                    style={{ borderColor }}
-                    className="flex-row items-stretch border bg-surface active:bg-elevated"
+                    style={{ backgroundColor: bgColor }}
+                    className="rounded-2xl px-5 py-4 flex-row items-center gap-4 active:opacity-85"
                   >
-                    <View
-                      style={{ backgroundColor: letterBg }}
-                      className="w-11 items-center justify-center border-r border-border"
+                    <Text
+                      style={{ color: letterColor }}
+                      className="font-mono-medium text-xs w-4"
                     >
-                      <Text
-                        style={{ color: letterColor }}
-                        className="font-mono-semibold text-xs"
-                      >
-                        {OPTION_LETTERS[optIdx]}
-                      </Text>
-                    </View>
+                      {OPTION_LETTERS[optIdx]}
+                    </Text>
 
-                    <View className="flex-1 flex-row items-center justify-between px-4 py-3.5">
-                      <Text className="flex-1 font-sans text-[15px] leading-5 text-text-primary pr-2">
-                        {opt}
-                      </Text>
-                      {hasAnswered && isOptionCorrect ? (
-                        <Check size={16} strokeWidth={2.25} color={colors.onTrack} />
-                      ) : null}
-                      {hasAnswered && isSelected && !isOptionCorrect ? (
-                        <X size={16} strokeWidth={2.25} color={colors.atRisk} />
-                      ) : null}
-                    </View>
+                    <Text className="flex-1 font-sans text-[15px] leading-6 text-text-primary">
+                      {opt}
+                    </Text>
+
+                    {hasAnswered && isOptionCorrect ? (
+                      <Check size={16} strokeWidth={2} color={colors.onTrack} />
+                    ) : null}
+                    {hasAnswered && isSelected && !isOptionCorrect ? (
+                      <X size={16} strokeWidth={2} color={colors.atRisk} />
+                    ) : null}
                   </Pressable>
                 );
               })}
             </View>
 
-            {/* Terse explanation block on reveal */}
+            {/* Quiet explanation */}
             {hasAnswered ? (
-              <View
-                style={{
-                  borderLeftColor: isCorrect ? colors.onTrack : colors.atRisk,
-                }}
-                className="mt-6 bg-surface border border-border border-l-[3px] px-4 py-3.5"
-              >
+              <View className="mt-7 rounded-2xl bg-[#13171E] px-5 py-4">
                 <Text
                   style={{
                     color: isCorrect ? colors.onTrack : colors.atRisk,
                   }}
-                  className="font-mono-semibold text-[11px] uppercase tracking-wider mb-1"
+                  className="font-sans-semibold text-sm mb-1"
                 >
-                  {isCorrect ? 'CORRECT' : 'INCORRECT'}
+                  {isCorrect ? 'Correct' : 'Incorrect'}
                 </Text>
-                <Text className="font-sans text-sm leading-5 text-text-muted">
+                <Text className="font-sans text-sm leading-6 text-text-muted">
                   {currentQuestion.explanation}
                 </Text>
               </View>
             ) : null}
           </ScrollView>
 
-          {/* Bottom Next full-width bar */}
+          {/* Clean rounded-xl #FF6B00 Next button */}
           <View
-            style={{ paddingBottom: Math.max(insets.bottom, 12) }}
-            className="border-t border-border bg-bg px-5 pt-3"
+            style={{ paddingBottom: Math.max(insets.bottom, 16) }}
+            className="px-6 pt-3"
           >
             <Pressable
               onPress={handleNext}
               disabled={!hasAnswered}
-              className={`w-full py-4 items-center justify-center ${
-                hasAnswered
-                  ? 'bg-accent active:bg-accent-secondary'
-                  : 'bg-surface border border-border opacity-50'
+              className={`w-full py-4 rounded-xl items-center justify-center ${
+                hasAnswered ? 'bg-accent active:opacity-85' : 'bg-[#13171E] opacity-50'
               }`}
             >
               <Text
-                className={`font-mono-semibold text-xs uppercase tracking-wider ${
+                className={`font-sans-semibold text-[15px] ${
                   hasAnswered ? 'text-bg' : 'text-text-dim'
                 }`}
               >
