@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, Eye, EyeOff, RotateCcw } from 'lucide-react-native';
-import { Rule } from '@/components/ui/Rule';
+import { ArrowLeft } from 'lucide-react-native';
 import { MOCK_FLASHCARD_DECKS } from '@/data/mockUi';
 import { colors } from '@/theme/tokens';
 
@@ -12,7 +11,6 @@ interface MockCard {
   front: string;
   back: string;
   hint: string;
-  topic: string;
 }
 
 type RatingKey = 'again' | 'hard' | 'good' | 'easy';
@@ -21,40 +19,36 @@ const SM2_RATINGS: readonly {
   key: RatingKey;
   label: string;
   interval: string;
-  accentColor: string;
+  tintColor: string;
 }[] = [
-  { key: 'again', label: 'Again', interval: '10m', accentColor: colors.atRisk },
-  { key: 'hard', label: 'Hard', interval: '1d', accentColor: colors.bufferZone },
-  { key: 'good', label: 'Good', interval: '4d', accentColor: colors.onTrack },
-  { key: 'easy', label: 'Easy', interval: '7d', accentColor: colors.accent },
+  { key: 'again', label: 'Again', interval: '10m', tintColor: colors.atRisk },
+  { key: 'hard', label: 'Hard', interval: '1d', tintColor: colors.bufferZone },
+  { key: 'good', label: 'Good', interval: '4d', tintColor: colors.onTrack },
+  { key: 'easy', label: 'Easy', interval: '7d', tintColor: colors.textPrimary },
 ];
 
 const MOCK_CARDS_BY_SUBJECT: Record<string, MockCard[]> = {
   ES034: [
     {
       id: 'es1',
-      topic: 'CPM · Slack',
       front: 'How is Total Float (Slack) calculated for an activity in a CPM network?',
       back: 'Total Float = LS − ES = LF − EF. Activities on the critical path have zero total float.',
       hint: 'Compare Late vs Early boundary times.',
     },
     {
       id: 'es2',
-      topic: 'PERT · Expected Time',
       front: 'State the PERT three-point expected duration formula and variance formula.',
       back: 'te = (a + 4m + b) / 6; Variance σ² = ((b − a) / 6)².',
       hint: 'Most likely time m carries a weight of 4.',
     },
     {
       id: 'es3',
-      topic: 'Decision Analysis',
       front: 'Define Expected Monetary Value (EMV) at a chance node in a decision tree.',
       back: 'EMV = Σ (P_i × Payoff_i) across all mutually exclusive states of nature.',
       hint: 'Probability-weighted sum of outcomes.',
     },
     {
       id: 'es4',
-      topic: 'Crashing',
       front: 'Which activity should be crashed first when shortening project duration?',
       back: 'The critical-path activity with the lowest crash cost per unit time: (Crash Cost − Normal Cost) / (Normal Time − Crash Time).',
       hint: 'Must lie on the critical path and minimize slope.',
@@ -63,7 +57,6 @@ const MOCK_CARDS_BY_SUBJECT: Record<string, MockCard[]> = {
   SOCSCI031: [
     {
       id: 'ss1',
-      topic: 'Historiography',
       front:
         'Differentiate external criticism from internal criticism of a historical source.',
       back: 'External criticism verifies physical authenticity and provenance; internal criticism evaluates truthfulness, bias, and credibility of content.',
@@ -71,7 +64,6 @@ const MOCK_CARDS_BY_SUBJECT: Record<string, MockCard[]> = {
     },
     {
       id: 'ss2',
-      topic: '1872 Cavite Mutiny',
       front:
         'How does Pardo de Tavera’s account differ from Governor-General Izquierdo’s report?',
       back: 'Pardo de Tavera framed it as a localized labor protest over tribute and polo exemptions; Izquierdo portrayed it as a wider separatist conspiracy.',
@@ -79,7 +71,6 @@ const MOCK_CARDS_BY_SUBJECT: Record<string, MockCard[]> = {
     },
     {
       id: 'ss3',
-      topic: 'Primary Sources',
       front: 'Why is Pigafetta’s chronicle classified as a primary source for 1521?',
       back: 'Antonio Pigafetta was an eyewitness chronicler aboard the Magellan expedition who recorded contemporaneous observations.',
       hint: 'Direct eyewitness account.',
@@ -88,7 +79,6 @@ const MOCK_CARDS_BY_SUBJECT: Record<string, MockCard[]> = {
   CPE432: [
     {
       id: 'cp1',
-      topic: 'TinyML · Quantization',
       front:
         'What memory footprint reduction does FP32 to INT8 post-training quantization yield?',
       back: '4× weight memory reduction (32 bits → 8 bits per parameter), with typical throughput gains on integer-SIMD MCUs.',
@@ -96,14 +86,12 @@ const MOCK_CARDS_BY_SUBJECT: Record<string, MockCard[]> = {
     },
     {
       id: 'cp2',
-      topic: 'Transformers',
       front: 'Why is dot-product attention scaled by 1 / √d_k before softmax?',
       back: 'To prevent large dot-product magnitudes from pushing softmax into regions with vanishing gradients.',
       hint: 'Variance grows linearly with key dimension d_k.',
     },
     {
       id: 'cp3',
-      topic: 'Edge Deployment',
       front:
         'What distinguishes Post-Training Quantization (PTQ) from Quantization-Aware Training (QAT)?',
       back: 'PTQ quantizes weights after training using a calibration set; QAT simulates quantization noise during forward/backward passes to recover accuracy.',
@@ -113,14 +101,12 @@ const MOCK_CARDS_BY_SUBJECT: Record<string, MockCard[]> = {
   RIZAL031: [
     {
       id: 'rz1',
-      topic: 'RA 1425',
       front: 'What is the core mandate of Republic Act No. 1425 (Rizal Law, 1956)?',
       back: 'Requires all Philippine public and private schools, colleges, and universities to include courses on the life, works, and writings of Jose Rizal, notably unexpurgated editions of Noli and Fili.',
       hint: 'Enacted June 12, 1956.',
     },
     {
       id: 'rz2',
-      topic: '19th Century',
       front: 'How did the opening of the Suez Canal in 1869 affect the Ilustrado class?',
       back: 'Shortened travel between Manila and Europe, accelerating trade, liberal ideas, and Filipino students studying in Spain.',
       hint: 'Travel time dropped from months to ~30 days.',
@@ -175,97 +161,91 @@ export default function FlashcardsSessionScreen() {
 
   return (
     <View style={{ paddingTop: insets.top }} className="flex-1 bg-bg">
-      {/* Top bar */}
-      <View className="flex-row items-center justify-between px-4 py-3">
-        <View className="flex-row items-center gap-3">
+      {/* Quiet top bar */}
+      <View className="flex-row items-center justify-between px-6 pt-4 pb-3">
+        <View className="flex-row items-center gap-3.5">
           <Pressable
             onPress={() => router.back()}
-            hitSlop={8}
+            hitSlop={12}
             accessibilityLabel="Back"
-            className="w-9 h-9 items-center justify-center border border-border active:bg-surface"
+            className="w-9 h-9 rounded-xl bg-[#13171E] items-center justify-center active:bg-[#1B212C]"
           >
-            <ArrowLeft size={17} strokeWidth={1.75} color={colors.textPrimary} />
+            <ArrowLeft size={18} strokeWidth={1.75} color={colors.textPrimary} />
           </Pressable>
-          <View>
-            <Text className="font-mono-semibold text-sm tracking-wider text-text-primary">
+          <View className="flex-row items-center gap-2">
+            <View
+              style={{ backgroundColor: deck.colorHex }}
+              className="w-1.5 h-1.5 rounded-full"
+            />
+            <Text className="font-sans-semibold text-[15px] text-text-primary">
               {deck.subjectCode}
-            </Text>
-            <Text
-              numberOfLines={1}
-              className="font-sans text-xs text-text-muted max-w-[190px]"
-            >
-              {deck.subjectName}
             </Text>
           </View>
         </View>
 
-        <Text className="font-mono-semibold text-xs tracking-wider text-text-primary">
+        <Text className="font-mono-medium text-sm text-text-muted">
           {finished
             ? `${cards.length} / ${cards.length}`
             : `${index + 1} / ${cards.length}`}
         </Text>
       </View>
 
-      {/* 2px top progress hairline */}
-      <View className="h-[2px] w-full bg-hairline">
-        <View
-          style={{ width: `${progressPct}%`, backgroundColor: deck.colorHex }}
-          className="h-full"
-        />
+      {/* Calm smooth progress bar */}
+      <View className="px-6">
+        <View className="h-1 w-full rounded-full bg-[#13171E] overflow-hidden">
+          <View
+            style={{ width: `${progressPct}%`, backgroundColor: deck.colorHex }}
+            className="h-full rounded-full opacity-85"
+          />
+        </View>
       </View>
 
       {finished ? (
-        <View className="flex-1 px-5 justify-center">
-          <View className="bg-surface border border-border">
-            <View style={{ backgroundColor: deck.colorHex }} className="h-[3px] w-full" />
-            <View className="p-6">
-              <Text className="font-display text-2xl text-text-primary">
-                Session Complete
-              </Text>
-              <Text className="font-mono text-xs text-text-muted mt-1 uppercase">
-                {`${deck.subjectCode} · ${cards.length} CARDS REVIEWED`}
-              </Text>
+        <View className="flex-1 px-6 justify-center">
+          <View className="rounded-3xl bg-[#13171E] p-7">
+            <Text className="font-sans-bold text-2xl text-text-primary">
+              Session complete
+            </Text>
+            <Text className="font-sans text-sm text-text-muted mt-1">
+              {deck.subjectName} ·{' '}
+              <Text className="font-mono text-xs text-text-muted">{cards.length}</Text>{' '}
+              cards
+            </Text>
 
-              <View className="flex-row border border-border mt-6">
-                {SM2_RATINGS.map((r, i) => (
-                  <View
-                    key={r.key}
-                    className={`flex-1 py-3 items-center ${
-                      i > 0 ? 'border-l border-border' : ''
-                    }`}
+            <View className="flex-row gap-2.5 mt-7">
+              {SM2_RATINGS.map((r) => (
+                <View
+                  key={r.key}
+                  className="flex-1 rounded-xl bg-[#1B212C] py-3.5 items-center"
+                >
+                  <Text
+                    style={{ color: r.tintColor }}
+                    className="font-mono-semibold text-lg"
                   >
-                    <Text
-                      style={{ color: r.accentColor }}
-                      className="font-mono-semibold text-lg"
-                    >
-                      {counts[r.key]}
-                    </Text>
-                    <Text className="font-mono text-[10px] uppercase text-text-muted mt-0.5">
-                      {r.label}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+                    {counts[r.key]}
+                  </Text>
+                  <Text className="font-sans text-xs text-text-muted mt-1">
+                    {r.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
 
-              <View className="flex-row gap-3 mt-6">
-                <Pressable
-                  onPress={handleRestart}
-                  className="flex-1 flex-row items-center justify-center gap-2 py-3.5 border border-border active:bg-elevated"
-                >
-                  <RotateCcw size={14} strokeWidth={1.75} color={colors.textPrimary} />
-                  <Text className="font-mono-medium text-xs uppercase text-text-primary">
-                    Restart
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => router.back()}
-                  className="flex-1 items-center justify-center py-3.5 bg-accent active:bg-accent-secondary"
-                >
-                  <Text className="font-mono-semibold text-xs uppercase text-bg">
-                    Done
-                  </Text>
-                </Pressable>
-              </View>
+            <View className="flex-row gap-3 mt-7">
+              <Pressable
+                onPress={handleRestart}
+                className="flex-1 items-center justify-center py-3.5 rounded-xl bg-[#1B212C] active:opacity-80"
+              >
+                <Text className="font-sans-medium text-sm text-text-primary">
+                  Restart
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.back()}
+                className="flex-1 items-center justify-center py-3.5 rounded-xl bg-accent active:opacity-85"
+              >
+                <Text className="font-sans-semibold text-sm text-bg">Done</Text>
+              </Pressable>
             </View>
           </View>
         </View>
@@ -274,106 +254,78 @@ export default function FlashcardsSessionScreen() {
           <ScrollView
             className="flex-1"
             contentContainerStyle={{
-              paddingHorizontal: 20,
-              paddingVertical: 24,
+              paddingHorizontal: 24,
+              paddingVertical: 32,
               flexGrow: 1,
               justifyContent: 'center',
             }}
+            showsVerticalScrollIndicator={false}
           >
-            {/* Full-canvas architectural flashcard */}
+            {/* Floating soft rounded-3xl card */}
             <Pressable
               onPress={() => setFlipped((prev) => !prev)}
-              className="min-h-[340px] bg-surface border border-border justify-between active:bg-elevated"
+              className="min-h-[340px] rounded-3xl bg-[#13171E] p-7 justify-between active:bg-[#1B212C]"
             >
-              {/* 3px top subject accent */}
-              <View
-                style={{ backgroundColor: deck.colorHex }}
-                className="h-[3px] w-full"
-              />
+              <Text className="font-sans text-xs text-text-dim">
+                {flipped ? 'Answer' : 'Question'}
+              </Text>
 
-              {/* Card top metadata bar */}
-              <View className="flex-row items-center justify-between px-5 pt-4 pb-3 border-b border-hairline">
-                <Text className="font-mono-semibold text-[11px] uppercase tracking-wider text-text-primary">
-                  {flipped ? 'Back' : 'Front'}
-                </Text>
-                <Text className="font-mono text-[11px] text-text-dim uppercase">
-                  {currentCard.topic}
-                </Text>
-              </View>
-
-              {/* Card main content */}
-              <View className="flex-1 px-6 py-8 justify-center">
+              <View className="py-6">
                 <Text
                   className={`${
                     flipped
-                      ? 'font-sans text-[17px] leading-7 text-text-primary'
-                      : 'font-sans-semibold text-[21px] leading-8 text-text-primary'
+                      ? 'font-sans text-[18px] leading-7 text-text-primary'
+                      : 'font-sans-semibold text-[22px] leading-8 text-text-primary'
                   }`}
                 >
                   {flipped ? currentCard.back : currentCard.front}
                 </Text>
 
                 {hintOpen && !flipped ? (
-                  <View className="mt-6 pl-3 border-l-2 border-accent">
-                    <Text className="font-mono text-xs text-text-muted leading-5">
-                      {currentCard.hint}
-                    </Text>
-                  </View>
+                  <Text className="font-sans text-sm text-text-muted leading-6 mt-5">
+                    {currentCard.hint}
+                  </Text>
                 ) : null}
               </View>
 
-              {/* Card bottom interaction bar */}
-              <View className="flex-row items-center justify-between px-5 py-3 border-t border-hairline">
-                <Text className="font-mono text-[10px] uppercase tracking-wider text-text-dim">
-                  {flipped ? 'TAP TO VIEW FRONT' : 'TAP CARD TO REVEAL'}
+              <View className="flex-row items-center justify-between">
+                <Text className="font-sans text-xs text-text-dim">
+                  {flipped ? 'Tap to flip back' : 'Tap to reveal'}
                 </Text>
 
                 {!flipped ? (
                   <Pressable
                     onPress={() => setHintOpen((prev) => !prev)}
-                    hitSlop={8}
-                    className="flex-row items-center gap-1.5 px-2.5 py-1 border border-border active:bg-bg"
+                    hitSlop={12}
+                    className="py-1"
                   >
-                    {hintOpen ? (
-                      <EyeOff size={12} strokeWidth={1.75} color={colors.accent} />
-                    ) : (
-                      <Eye size={12} strokeWidth={1.75} color={colors.textMuted} />
-                    )}
-                    <Text className="font-mono text-[10px] uppercase text-text-primary">
-                      {hintOpen ? 'Hide Hint' : 'Hint'}
+                    <Text className="font-sans-medium text-xs text-text-muted">
+                      {hintOpen ? 'Hide hint' : 'Hint'}
                     </Text>
                   </Pressable>
-                ) : (
-                  <Text className="font-mono text-[10px] uppercase text-accent">
-                    RATE BELOW
-                  </Text>
-                )}
+                ) : null}
               </View>
             </Pressable>
           </ScrollView>
 
-          <Rule strong />
-
-          {/* Thumb-zone 4-column SM-2 rating bar */}
+          {/* Clean 4-button bottom row */}
           <View
-            style={{ paddingBottom: Math.max(insets.bottom, 10) }}
-            className="bg-bg flex-row"
+            style={{ paddingBottom: Math.max(insets.bottom, 16) }}
+            className="px-6 pt-2 flex-row gap-2.5"
           >
-            {SM2_RATINGS.map((rating, idx) => (
+            {SM2_RATINGS.map((rating) => (
               <Pressable
                 key={rating.key}
                 onPress={() => handleRate(rating.key)}
-                className={`flex-1 py-4 items-center justify-center active:bg-surface ${
-                  idx > 0 ? 'border-l border-border' : ''
-                }`}
+                className="flex-1 rounded-xl bg-[#13171E] py-3.5 items-center justify-center active:bg-[#1B212C]"
               >
                 <Text
-                  style={{ color: rating.accentColor }}
-                  className="font-mono-semibold text-xs uppercase tracking-wider"
+                  style={{ color: rating.tintColor }}
+                  className="font-sans-medium text-[13px]"
                 >
                   {rating.label}
                 </Text>
-                <Text className="font-mono text-[11px] text-text-muted mt-1">
+                <Text className="font-mono text-[11px] text-text-dim mt-1">
                   {rating.interval}
                 </Text>
               </Pressable>
