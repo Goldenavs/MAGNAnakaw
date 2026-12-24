@@ -11,7 +11,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Rule } from '@/components/ui/Rule';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SegmentSwitch } from '@/components/ui/SegmentSwitch';
 import {
@@ -43,12 +42,6 @@ const SUBJECT_GRID_ROWS: [ActiveSubjectUi, ActiveSubjectUi, ActiveSubjectUi][] =
   [MOCK_ACTIVE_SUBJECTS[0], MOCK_ACTIVE_SUBJECTS[1], MOCK_ACTIVE_SUBJECTS[2]],
   [MOCK_ACTIVE_SUBJECTS[3], MOCK_ACTIVE_SUBJECTS[4], MOCK_ACTIVE_SUBJECTS[5]],
 ];
-
-const CTA_LABEL: Record<LogMode, string> = {
-  score: 'Save Score',
-  exam: 'Save Exam',
-  mistake: 'Save Mistake',
-};
 
 export default function QuickLogModal() {
   const router = useRouter();
@@ -93,10 +86,6 @@ export default function QuickLogModal() {
     return Math.min(999, Math.max(0, (e / m) * 100));
   }, [earned, maxScore]);
 
-  const handleSave = () => {
-    router.back();
-  };
-
   return (
     <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-bg">
       <KeyboardAvoidingView
@@ -108,7 +97,7 @@ export default function QuickLogModal() {
           right={
             <Pressable
               onPress={() => router.back()}
-              hitSlop={10}
+              hitSlop={12}
               accessibilityLabel="Close"
               className="p-1 active:opacity-60"
             >
@@ -117,7 +106,9 @@ export default function QuickLogModal() {
           }
         />
 
-        <SegmentSwitch options={MODE_OPTIONS} value={mode} onChange={setMode} />
+        <View className="px-6 pt-1 pb-4">
+          <SegmentSwitch options={MODE_OPTIONS} value={mode} onChange={setMode} />
+        </View>
 
         <ScrollView
           className="flex-1"
@@ -126,83 +117,57 @@ export default function QuickLogModal() {
           contentContainerStyle={{
             flexGrow: 1,
             justifyContent: 'flex-end',
+            paddingHorizontal: 24,
+            paddingBottom: 24,
           }}
         >
-          {/* Compact 3x2 Subject Hairline Grid */}
-          <View className="border-t border-border">
-            {SUBJECT_GRID_ROWS.map((row, rowIdx) => (
-              <View key={rowIdx} className="flex-row border-b border-border">
-                {row.map((subject, colIdx) => {
-                  const active = subject.code === subjectCode;
-                  return (
-                    <View key={subject.code} className="flex-1 flex-row">
+          <View className="gap-6">
+            {/* 3x2 Borderless Subject Selector */}
+            <View className="gap-2">
+              {SUBJECT_GRID_ROWS.map((row, rowIdx) => (
+                <View key={rowIdx} className="flex-row gap-2">
+                  {row.map((subject) => {
+                    const active = subject.code === subjectCode;
+                    return (
                       <Pressable
+                        key={subject.code}
                         onPress={() => setSubjectCode(subject.code)}
-                        className={`flex-1 px-3 py-3 relative ${
-                          active ? 'bg-surface' : 'bg-bg active:bg-surface'
+                        className={`flex-1 rounded-xl px-3 py-3 flex-row items-center justify-center gap-2 ${
+                          active ? 'bg-[#1E2532]' : 'bg-[#13171E] active:bg-[#1B212C]'
                         }`}
                       >
-                        {active ? (
-                          <View className="absolute top-0 left-0 right-0 h-[2px] bg-accent" />
-                        ) : null}
-                        <View className="flex-row items-center gap-1.5">
-                          <View
-                            style={{ backgroundColor: subject.colorHex }}
-                            className="w-[3px] h-3"
-                          />
-                          <Text
-                            numberOfLines={1}
-                            className={`font-mono-semibold text-xs ${
-                              active ? 'text-text-primary' : 'text-text-muted'
-                            }`}
-                          >
-                            {subject.code}
-                          </Text>
-                        </View>
+                        <View
+                          style={{ backgroundColor: subject.colorHex }}
+                          className="w-1.5 h-1.5 rounded-full"
+                        />
                         <Text
-                          style={{ fontVariant: ['tabular-nums'] }}
-                          className="font-mono text-[10px] text-text-dim mt-1"
+                          numberOfLines={1}
+                          className={`font-sans-medium text-xs ${
+                            active ? 'text-accent' : 'text-text-muted'
+                          }`}
                         >
-                          {subject.units.toFixed(0)}u · {subject.official.toFixed(1)}
+                          {subject.code}
                         </Text>
                       </Pressable>
-                      {colIdx < 2 ? <View className="w-[1px] bg-border" /> : null}
-                    </View>
-                  );
-                })}
-              </View>
-            ))}
-          </View>
-
-          {/* Mode-Specific Inputs */}
-          <View className="px-5 py-5 gap-4">
-            {mode === 'score' ? (
-              <>
-                <View className="gap-1.5">
-                  <Text className="font-mono text-xs text-text-muted">Title</Text>
-                  <TextInput
-                    value={scoreTitle}
-                    onChangeText={setScoreTitle}
-                    placeholder="Quiz 3 — Pipelining"
-                    placeholderTextColor={colors.textDim}
-                    className="bg-surface border border-border px-3.5 py-3 font-sans text-sm text-text-primary"
-                  />
+                    );
+                  })}
                 </View>
+              ))}
+            </View>
 
-                <View className="gap-1.5">
-                  <View className="flex-row items-baseline justify-between">
-                    <Text className="font-mono text-xs text-text-muted">Score</Text>
-                    {computedPct !== null ? (
-                      <Text
-                        style={{ fontVariant: ['tabular-nums'] }}
-                        className="font-mono-semibold text-xs text-accent"
-                      >
-                        {computedPct.toFixed(1)}%
-                      </Text>
-                    ) : null}
-                  </View>
+            {/* Mode-Specific Inputs */}
+            {mode === 'score' ? (
+              <View className="gap-4">
+                <TextInput
+                  value={scoreTitle}
+                  onChangeText={setScoreTitle}
+                  placeholder="Assessment title"
+                  placeholderTextColor={colors.textDim}
+                  className="bg-[#13171E] rounded-xl px-4 py-3.5 font-sans text-[15px] text-text-primary"
+                />
 
-                  <View className="flex-row items-stretch border border-border bg-surface">
+                <View className="gap-2">
+                  <View className="flex-row gap-2.5">
                     <TextInput
                       value={earned}
                       onChangeText={setEarned}
@@ -210,9 +175,8 @@ export default function QuickLogModal() {
                       placeholderTextColor={colors.textDim}
                       keyboardType="decimal-pad"
                       style={{ fontVariant: ['tabular-nums'] }}
-                      className="flex-1 px-3.5 py-3 font-mono-semibold text-base text-text-primary"
+                      className="flex-1 bg-[#13171E] rounded-xl px-4 py-3.5 font-mono-medium text-[15px] text-text-primary"
                     />
-                    <View className="w-[1px] bg-border" />
                     <TextInput
                       value={maxScore}
                       onChangeText={setMaxScore}
@@ -220,209 +184,174 @@ export default function QuickLogModal() {
                       placeholderTextColor={colors.textDim}
                       keyboardType="decimal-pad"
                       style={{ fontVariant: ['tabular-nums'] }}
-                      className="flex-1 px-3.5 py-3 font-mono-semibold text-base text-text-primary"
+                      className="flex-1 bg-[#13171E] rounded-xl px-4 py-3.5 font-mono-medium text-[15px] text-text-primary"
                     />
                   </View>
+                  {computedPct !== null ? (
+                    <Text
+                      style={{ fontVariant: ['tabular-nums'] }}
+                      className="font-mono-medium text-xs text-accent px-1"
+                    >
+                      {computedPct.toFixed(1)}%
+                    </Text>
+                  ) : null}
                 </View>
 
-                <View className="gap-1.5">
-                  <Text className="font-mono text-xs text-text-muted">Category</Text>
-                  <View className="border border-border">
-                    {categories.map((cat, idx) => {
-                      const active = cat.id === activeCategoryId;
-                      return (
-                        <View key={cat.id}>
-                          <Pressable
-                            onPress={() => setSelectedCategoryId(cat.id)}
-                            className={`flex-row items-center justify-between px-3.5 py-2.5 relative ${
-                              active ? 'bg-surface' : 'bg-bg active:bg-surface'
+                <View className="bg-[#13171E] rounded-2xl overflow-hidden">
+                  {categories.map((cat, idx) => {
+                    const active = cat.id === activeCategoryId;
+                    return (
+                      <View key={cat.id}>
+                        <Pressable
+                          onPress={() => setSelectedCategoryId(cat.id)}
+                          className={`flex-row items-center justify-between px-4 py-3.5 ${
+                            active ? 'bg-[#1E2532]' : 'active:bg-[#1B212C]'
+                          }`}
+                        >
+                          <Text
+                            numberOfLines={1}
+                            className={`font-sans-medium text-sm flex-1 pr-3 ${
+                              active ? 'text-accent' : 'text-text-muted'
                             }`}
                           >
-                            {active ? (
-                              <View className="absolute top-0 bottom-0 left-0 w-[2px] bg-accent" />
-                            ) : null}
-                            <Text
-                              numberOfLines={1}
-                              className={`font-sans-medium text-sm flex-1 pr-3 ${
-                                active ? 'text-text-primary' : 'text-text-muted'
-                              }`}
-                            >
-                              {cat.name}
-                            </Text>
-                            <Text
-                              style={{ fontVariant: ['tabular-nums'] }}
-                              className={`font-mono text-xs ${
-                                active ? 'text-accent' : 'text-text-dim'
-                              }`}
-                            >
-                              {cat.weightPct}%
-                            </Text>
-                          </Pressable>
-                          {idx < categories.length - 1 ? <Rule /> : null}
-                        </View>
-                      );
-                    })}
-                  </View>
+                            {cat.name}
+                          </Text>
+                          <Text
+                            style={{ fontVariant: ['tabular-nums'] }}
+                            className={`font-mono text-xs ${
+                              active ? 'text-accent' : 'text-text-dim'
+                            }`}
+                          >
+                            {cat.weightPct}%
+                          </Text>
+                        </Pressable>
+                        {idx < categories.length - 1 ? (
+                          <View className="h-[1px] bg-white/[0.04] mx-4" />
+                        ) : null}
+                      </View>
+                    );
+                  })}
                 </View>
-              </>
+              </View>
             ) : null}
 
             {mode === 'exam' ? (
-              <>
-                <View className="gap-1.5">
-                  <Text className="font-mono text-xs text-text-muted">Title</Text>
-                  <TextInput
-                    value={examTitle}
-                    onChangeText={setExamTitle}
-                    placeholder="Midterm Exam — CPM & PERT"
-                    placeholderTextColor={colors.textDim}
-                    className="bg-surface border border-border px-3.5 py-3 font-sans text-sm text-text-primary"
-                  />
-                </View>
+              <View className="gap-4">
+                <TextInput
+                  value={examTitle}
+                  onChangeText={setExamTitle}
+                  placeholder="Exam or deadline title"
+                  placeholderTextColor={colors.textDim}
+                  className="bg-[#13171E] rounded-xl px-4 py-3.5 font-sans text-[15px] text-text-primary"
+                />
 
-                <View className="gap-1.5">
-                  <Text className="font-mono text-xs text-text-muted">Date / Time</Text>
-                  <TextInput
-                    value={examDateTime}
-                    onChangeText={setExamDateTime}
-                    placeholder="Mar 24 · 10:00"
-                    placeholderTextColor={colors.textDim}
-                    style={{ fontVariant: ['tabular-nums'] }}
-                    className="bg-surface border border-border px-3.5 py-3 font-mono text-sm text-text-primary"
-                  />
-                </View>
+                <TextInput
+                  value={examDateTime}
+                  onChangeText={setExamDateTime}
+                  placeholder="Mar 24 · 10:00"
+                  placeholderTextColor={colors.textDim}
+                  style={{ fontVariant: ['tabular-nums'] }}
+                  className="bg-[#13171E] rounded-xl px-4 py-3.5 font-mono text-[15px] text-text-primary"
+                />
 
-                <View className="gap-1.5">
-                  <Text className="font-mono text-xs text-text-muted">Effort</Text>
-                  <View className="flex-row border border-border">
-                    {EFFORT_OPTIONS.map((level, idx) => {
-                      const active = effort === level;
-                      return (
-                        <View key={level} className="flex-1 flex-row">
-                          <Pressable
-                            onPress={() => setEffort(level)}
-                            className={`flex-1 py-3 items-center justify-center relative ${
-                              active ? 'bg-surface' : 'bg-bg active:bg-surface'
-                            }`}
-                          >
-                            {active ? (
-                              <View className="absolute top-0 left-0 right-0 h-[2px] bg-accent" />
-                            ) : null}
-                            <Text
-                              className={`font-mono-medium text-xs ${
-                                active ? 'text-text-primary' : 'text-text-muted'
-                              }`}
-                            >
-                              {level}
-                            </Text>
-                          </Pressable>
-                          {idx < EFFORT_OPTIONS.length - 1 ? (
-                            <View className="w-[1px] bg-border" />
-                          ) : null}
-                        </View>
-                      );
-                    })}
-                  </View>
+                <View className="bg-[#13171E] rounded-xl p-1 flex-row gap-1">
+                  {EFFORT_OPTIONS.map((level) => {
+                    const active = effort === level;
+                    return (
+                      <Pressable
+                        key={level}
+                        onPress={() => setEffort(level)}
+                        className={`flex-1 py-2.5 rounded-lg items-center justify-center ${
+                          active ? 'bg-[#1E2532]' : 'active:bg-[#1B212C]'
+                        }`}
+                      >
+                        <Text
+                          className={`font-sans-medium text-xs ${
+                            active ? 'text-accent' : 'text-text-muted'
+                          }`}
+                        >
+                          {level}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
-              </>
+              </View>
             ) : null}
 
             {mode === 'mistake' ? (
-              <>
-                <View className="gap-1.5">
-                  <Text className="font-mono text-xs text-text-muted">Source</Text>
-                  <View className="flex-row border border-border">
-                    {SOURCE_OPTIONS.map((src, idx) => {
-                      const active = mistakeSource === src;
-                      return (
-                        <View key={src} className="flex-1 flex-row">
+              <View className="gap-4">
+                <View className="bg-[#13171E] rounded-xl p-1 flex-row gap-1">
+                  {SOURCE_OPTIONS.map((src) => {
+                    const active = mistakeSource === src;
+                    return (
+                      <Pressable
+                        key={src}
+                        onPress={() => setMistakeSource(src)}
+                        className={`flex-1 py-2.5 rounded-lg items-center justify-center ${
+                          active ? 'bg-[#1E2532]' : 'active:bg-[#1B212C]'
+                        }`}
+                      >
+                        <Text
+                          className={`font-sans-medium text-xs ${
+                            active ? 'text-accent' : 'text-text-muted'
+                          }`}
+                        >
+                          {src}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <View className="gap-2">
+                  {ERROR_TAG_ROWS.map((row, rowIdx) => (
+                    <View key={rowIdx} className="flex-row gap-2">
+                      {row.map((tag) => {
+                        const active = errorTag === tag;
+                        return (
                           <Pressable
-                            onPress={() => setMistakeSource(src)}
-                            className={`flex-1 py-3 items-center justify-center relative ${
-                              active ? 'bg-surface' : 'bg-bg active:bg-surface'
+                            key={tag}
+                            onPress={() => setErrorTag(tag)}
+                            className={`flex-1 py-3 rounded-xl items-center justify-center ${
+                              active ? 'bg-[#1E2532]' : 'bg-[#13171E] active:bg-[#1B212C]'
                             }`}
                           >
-                            {active ? (
-                              <View className="absolute top-0 left-0 right-0 h-[2px] bg-accent" />
-                            ) : null}
                             <Text
-                              className={`font-mono-medium text-xs ${
-                                active ? 'text-text-primary' : 'text-text-muted'
+                              className={`font-sans-medium text-xs ${
+                                active ? 'text-accent' : 'text-text-muted'
                               }`}
                             >
-                              {src}
+                              {tag}
                             </Text>
                           </Pressable>
-                          {idx < SOURCE_OPTIONS.length - 1 ? (
-                            <View className="w-[1px] bg-border" />
-                          ) : null}
-                        </View>
-                      );
-                    })}
-                  </View>
+                        );
+                      })}
+                    </View>
+                  ))}
                 </View>
 
-                <View className="gap-1.5">
-                  <Text className="font-mono text-xs text-text-muted">Error Tag</Text>
-                  <View className="border-t border-l border-r border-border">
-                    {ERROR_TAG_ROWS.map((row, rowIdx) => (
-                      <View key={rowIdx} className="flex-row border-b border-border">
-                        {row.map((tag, colIdx) => {
-                          const active = errorTag === tag;
-                          return (
-                            <View key={tag} className="flex-1 flex-row">
-                              <Pressable
-                                onPress={() => setErrorTag(tag)}
-                                className={`flex-1 py-3 items-center justify-center relative ${
-                                  active ? 'bg-surface' : 'bg-bg active:bg-surface'
-                                }`}
-                              >
-                                {active ? (
-                                  <View className="absolute top-0 left-0 right-0 h-[2px] bg-accent" />
-                                ) : null}
-                                <Text
-                                  className={`font-mono-medium text-xs ${
-                                    active ? 'text-text-primary' : 'text-text-muted'
-                                  }`}
-                                >
-                                  {tag}
-                                </Text>
-                              </Pressable>
-                              {colIdx === 0 ? (
-                                <View className="w-[1px] bg-border" />
-                              ) : null}
-                            </View>
-                          );
-                        })}
-                      </View>
-                    ))}
-                  </View>
-                </View>
-
-                <View className="gap-1.5">
-                  <Text className="font-mono text-xs text-text-muted">Summary</Text>
-                  <TextInput
-                    value={mistakeSummary}
-                    onChangeText={setMistakeSummary}
-                    placeholder="Used ES instead of LS on total slack"
-                    placeholderTextColor={colors.textDim}
-                    className="bg-surface border border-border px-3.5 py-3 font-sans text-sm text-text-primary"
-                  />
-                </View>
-              </>
+                <TextInput
+                  value={mistakeSummary}
+                  onChangeText={setMistakeSummary}
+                  placeholder="What went wrong?"
+                  placeholderTextColor={colors.textDim}
+                  className="bg-[#13171E] rounded-xl px-4 py-3.5 font-sans text-[15px] text-text-primary"
+                />
+              </View>
             ) : null}
           </View>
         </ScrollView>
 
-        {/* Thumb-Zone Bottom Action Bar */}
-        <Pressable
-          onPress={handleSave}
-          className="w-full bg-accent py-4 items-center justify-center active:bg-accent-secondary"
-        >
-          <Text className="font-mono-bold text-sm uppercase tracking-wider text-bg">
-            {CTA_LABEL[mode]}
-          </Text>
-        </Pressable>
+        {/* Thumb-Zone Save Action */}
+        <View className="px-6 pb-4 pt-2">
+          <Pressable
+            onPress={() => router.back()}
+            className="w-full bg-accent rounded-xl py-4 items-center justify-center active:bg-accent-secondary"
+          >
+            <Text className="font-sans-semibold text-[15px] text-bg">Save</Text>
+          </Pressable>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
