@@ -1,16 +1,85 @@
+import { useMemo, useState } from 'react';
 import { type Href, useRouter } from 'expo-router';
 import { Settings } from 'lucide-react-native';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { VernierMeter } from '@/components/ui/VernierMeter';
-import { MOCK_ACTIVE_SUBJECTS, MOCK_RADAR_EVENTS } from '@/data/mockUi';
+import { selectGwaSummary, useAcademicStore } from '@/stores/useAcademicStore';
 import { colors } from '@/theme/tokens';
 
-const NEXT_UP_EVENTS = MOCK_RADAR_EVENTS.slice(0, 3);
+function formatCountdown(dueAt: string, nowMs: number): string {
+  const targetMs = Date.parse(dueAt);
+  if (!Number.isFinite(targetMs)) return '—';
+  const diffMs = targetMs - nowMs;
+  if (diffMs <= 0) return 'Due';
+  const hours = Math.floor(diffMs / 3_600_000);
+  if (hours < 24) return `${Math.max(1, hours)}h`;
+  const days = Math.ceil(diffMs / 86_400_000);
+  return `${days}d`;
+}
 
 export default function MissionControlScreen() {
   const router = useRouter();
+  const [nowMs] = useState(() => Date.now());
+  const subjects = useAcademicStore((s) => s.subjects);
+  const grades = useAcademicStore((s) => s.grades);
+  const academicEvents = useAcademicStore((s) => s.academicEvents);
+  const settings = useAcademicStore((s) => s.settings);
+
+  const gwa = useMemo(
+    () => selectGwaSummary({ subjects, grades, settings }),
+    [subjects, grades, settings]
+  );
+
+  const subjectById = useMemo(
+    () => new Map(subjects.map((s) => [s.id, s] as const)),
+    [subjects]
+  );
+
+  const gradeBySubjectId = useMemo(
+    () => new Map(grades.map((g) => [g.subjectId, g] as const)),
+    [grades]
+  );
+
+  const activeSubjects = useMemo(
+    () => subjects.filter((s) => s.isActiveTerm),
+    [subjects]
+  );
+
+  const nextUpEvents = useMemo(() => {
+    const upcoming = academicEvents.filter((ev) => {
+      const ms = Date.parse(ev.dueAt);
+      return !Number.isFinite(ms) || ms >= nowMs - 86_400_000;
+    });
+    const source = upcoming.length > 0 ? upcoming : academicEvents;
+    return source.slice(0, 3);
+  }, [academicEvents, nowMs]);
+
+  const distanceText = useMemo(() => {
+    if (gwa.distanceToTarget === null) {
+      return `target ${settings.targetCumGwa.toFixed(2)}`;
+    }
+    const sign = gwa.distanceToTarget >= 0 ? '+' : '';
+    return `${sign}${gwa.distanceToTarget.toFixed(2)}`;
+  }, [gwa.distanceToTarget, settings.targetCumGwa]);
+
+  const distanceToneClass =
+    gwa.status === 'on-track'
+      ? 'text-status-on-track'
+      : gwa.status === 'buffer'
+        ? 'text-status-buffer'
+        : 'text-status-at-risk';
+
+  const meterTone =
+    gwa.status === 'at-risk'
+      ? 'at-risk'
+      : gwa.status === 'on-track'
+        ? 'on-track'
+        : 'accent';
+
+  const safeRemaining = Math.max(0, gwa.pointsRemaining);
+  const safeTotal = Math.max(0.01, gwa.deficitBudget);
 
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-bg">
@@ -40,7 +109,7 @@ export default function MissionControlScreen() {
               style={{ fontVariant: ['tabular-nums'] }}
               className="font-mono-semibold text-6xl text-text-primary tracking-tight"
             >
-              4.64
+              {gwa.cumulativeGwa !== null ? gwa.cumulativeGwa.toFixed(2) : '—'}
             </Text>
 
             <View className="flex-row items-center gap-2 mt-2">
@@ -48,17 +117,21 @@ export default function MissionControlScreen() {
                 style={{ fontVariant: ['tabular-nums'] }}
                 className="font-mono-medium text-sm text-text-muted"
               >
-                4.79
+                {gwa.activeGwa !== null ? gwa.activeGwa.toFixed(2) : '—'}
               </Text>
               <Text className="font-sans text-sm text-text-dim">sem</Text>
               <Text className="font-sans text-sm text-text-dim">·</Text>
               <Text
                 style={{ fontVariant: ['tabular-nums'] }}
-                className="font-mono-medium text-sm text-status-on-track"
+                className={`font-mono-medium text-sm ${distanceToneClass}`}
               >
-                +0.04
+                {distanceText}
               </Text>
-              <Text className="font-sans text-sm text-text-dim">buffer</Text>
+              {gwa.distanceToTarget !== null ? (
+                <Text className="font-sans text-sm text-text-dim">
+                  {gwa.distanceToTarget >= 0 ? 'buffer' : 'deficit'}
+                </Text>
+              ) : null}
             </View>
 
             <View className="mt-6 gap-2.5">
@@ -66,9 +139,13 @@ export default function MissionControlScreen() {
                 style={{ fontVariant: ['tabular-nums'] }}
                 className="font-mono text-xs text-text-muted"
               >
-                3.12 / 4.59 pts left
+                {`${safeRemaining.toFixed(2)} / ${Math.max(0, gwa.deficitBudget).toFixed(2)} pts left`}
               </Text>
-              <VernierMeter remaining={3.12} total={4.59} tone="accent" />
+              <VernierMeter
+                remaining={safeRemaining}
+                total={safeTotal}
+                tone={meterTone}
+              />
             </View>
           </View>
 
@@ -88,42 +165,65 @@ export default function MissionControlScreen() {
             </View>
 
             <View className="bg-[#13171E] rounded-2xl overflow-hidden">
-              {NEXT_UP_EVENTS.map((ev, index) => (
-                <View key={ev.id}>
-                  <Pressable
-                    onPress={() => router.push(`/subject/${ev.subjectCode}` as Href)}
-                    className="flex-row items-center justify-between px-5 py-4 gap-4 active:bg-[#1B212C]"
-                  >
-                    <View className="flex-row items-center gap-3.5 flex-1">
-                      <View
-                        style={{ backgroundColor: ev.colorHex }}
-                        className="w-1.5 h-1.5 rounded-full"
-                      />
-                      <View className="flex-1 gap-0.5">
-                        <Text
-                          numberOfLines={1}
-                          className="font-sans-medium text-[15px] text-text-primary"
-                        >
-                          {ev.title}
-                        </Text>
-                        <Text className="font-sans text-xs text-text-muted">
-                          {ev.subjectCode}
-                        </Text>
-                      </View>
-                    </View>
+              {nextUpEvents.length === 0 ? (
+                <Pressable
+                  onPress={() => router.push('/quick-log?mode=exam' as Href)}
+                  className="px-5 py-6 active:bg-[#1B212C]"
+                >
+                  <Text className="font-sans text-sm text-text-muted">
+                    No upcoming exams or deadlines
+                  </Text>
+                  <Text className="font-sans text-xs text-text-dim mt-1">
+                    Tap to log your next exam
+                  </Text>
+                </Pressable>
+              ) : (
+                nextUpEvents.map((ev, index) => {
+                  const subj = subjectById.get(ev.subjectId);
+                  return (
+                    <View key={ev.id}>
+                      <Pressable
+                        onPress={() => {
+                          if (subj) {
+                            router.push(`/subject/${subj.code}` as Href);
+                          }
+                        }}
+                        className="flex-row items-center justify-between px-5 py-4 gap-4 active:bg-[#1B212C]"
+                      >
+                        <View className="flex-row items-center gap-3.5 flex-1">
+                          <View
+                            style={{
+                              backgroundColor: subj?.colorHex ?? colors.accent,
+                            }}
+                            className="w-1.5 h-1.5 rounded-full"
+                          />
+                          <View className="flex-1 gap-0.5">
+                            <Text
+                              numberOfLines={1}
+                              className="font-sans-medium text-[15px] text-text-primary"
+                            >
+                              {ev.title}
+                            </Text>
+                            <Text className="font-sans text-xs text-text-muted">
+                              {subj?.code ?? 'Course'}
+                            </Text>
+                          </View>
+                        </View>
 
-                    <Text
-                      style={{ fontVariant: ['tabular-nums'] }}
-                      className="font-mono-medium text-xs text-text-muted"
-                    >
-                      {ev.countdown}
-                    </Text>
-                  </Pressable>
-                  {index < NEXT_UP_EVENTS.length - 1 ? (
-                    <View className="h-[1px] bg-white/[0.04] mx-5" />
-                  ) : null}
-                </View>
-              ))}
+                        <Text
+                          style={{ fontVariant: ['tabular-nums'] }}
+                          className="font-mono-medium text-xs text-text-muted"
+                        >
+                          {formatCountdown(ev.dueAt, nowMs)}
+                        </Text>
+                      </Pressable>
+                      {index < nextUpEvents.length - 1 ? (
+                        <View className="h-[1px] bg-white/[0.04] mx-5" />
+                      ) : null}
+                    </View>
+                  );
+                })
+              )}
             </View>
           </View>
 
@@ -134,42 +234,56 @@ export default function MissionControlScreen() {
             </Text>
 
             <View className="bg-[#13171E] rounded-2xl overflow-hidden">
-              {MOCK_ACTIVE_SUBJECTS.map((subject, index) => (
-                <View key={subject.code}>
-                  <Pressable
-                    onPress={() => router.push(`/subject/${subject.code}` as Href)}
-                    className="flex-row items-center justify-between px-5 py-4 gap-4 active:bg-[#1B212C]"
-                  >
-                    <View className="flex-row items-center gap-3.5 flex-1">
-                      <View
-                        style={{ backgroundColor: subject.colorHex }}
-                        className="w-1.5 h-1.5 rounded-full"
-                      />
-                      <View className="flex-1 gap-0.5">
-                        <Text className="font-sans-medium text-[15px] text-text-primary">
-                          {subject.code}
-                        </Text>
-                        <Text
-                          numberOfLines={1}
-                          className="font-sans text-xs text-text-muted"
-                        >
-                          {subject.name}
-                        </Text>
-                      </View>
-                    </View>
+              {activeSubjects.map((subject, index) => {
+                const record = gradeBySubjectId.get(subject.id);
+                const displayGrade =
+                  settings.gradeMode === 'confirmed'
+                    ? record?.isConfirmed
+                      ? record.overallGrade
+                      : null
+                    : (record?.projectedGrade ?? record?.overallGrade ?? null);
 
-                    <Text
-                      style={{ fontVariant: ['tabular-nums'] }}
-                      className="font-mono-semibold text-base text-text-primary"
+                return (
+                  <View key={subject.id}>
+                    <Pressable
+                      onPress={() => router.push(`/subject/${subject.code}` as Href)}
+                      className="flex-row items-center justify-between px-5 py-4 gap-4 active:bg-[#1B212C]"
                     >
-                      {subject.official.toFixed(1)}
-                    </Text>
-                  </Pressable>
-                  {index < MOCK_ACTIVE_SUBJECTS.length - 1 ? (
-                    <View className="h-[1px] bg-white/[0.04] mx-5" />
-                  ) : null}
-                </View>
-              ))}
+                      <View className="flex-row items-center gap-3.5 flex-1">
+                        <View
+                          style={{ backgroundColor: subject.colorHex }}
+                          className="w-1.5 h-1.5 rounded-full"
+                        />
+                        <View className="flex-1 gap-0.5">
+                          <Text className="font-sans-medium text-[15px] text-text-primary">
+                            {subject.code}
+                          </Text>
+                          <Text
+                            numberOfLines={1}
+                            className="font-sans text-xs text-text-muted"
+                          >
+                            {subject.name}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <Text
+                        style={{ fontVariant: ['tabular-nums'] }}
+                        className={`font-mono-semibold text-base ${
+                          settings.gradeMode === 'projected' && displayGrade !== null
+                            ? 'text-accent'
+                            : 'text-text-primary'
+                        }`}
+                      >
+                        {displayGrade !== null ? displayGrade.toFixed(1) : '—'}
+                      </Text>
+                    </Pressable>
+                    {index < activeSubjects.length - 1 ? (
+                      <View className="h-[1px] bg-white/[0.04] mx-5" />
+                    ) : null}
+                  </View>
+                );
+              })}
             </View>
           </View>
         </View>

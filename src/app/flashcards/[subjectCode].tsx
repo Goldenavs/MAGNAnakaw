@@ -1,151 +1,76 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft } from 'lucide-react-native';
-import { MOCK_FLASHCARD_DECKS } from '@/data/mockUi';
+import { ArrowLeft, Plus } from 'lucide-react-native';
+import type { SrsRating } from '@/domain';
+import { useAcademicStore } from '@/stores/useAcademicStore';
 import { colors } from '@/theme/tokens';
 
-interface MockCard {
-  id: string;
-  front: string;
-  back: string;
-  hint: string;
-}
-
-type RatingKey = 'again' | 'hard' | 'good' | 'easy';
-
 const SM2_RATINGS: readonly {
-  key: RatingKey;
+  key: SrsRating;
   label: string;
   interval: string;
   tintColor: string;
 }[] = [
-  { key: 'again', label: 'Again', interval: '10m', tintColor: colors.atRisk },
-  { key: 'hard', label: 'Hard', interval: '1d', tintColor: colors.bufferZone },
-  { key: 'good', label: 'Good', interval: '4d', tintColor: colors.onTrack },
-  { key: 'easy', label: 'Easy', interval: '7d', tintColor: colors.textPrimary },
+  { key: 'again', label: 'Again', interval: '1d', tintColor: colors.atRisk },
+  { key: 'hard', label: 'Hard', interval: '1.2×', tintColor: colors.bufferZone },
+  { key: 'good', label: 'Good', interval: 'SM-2', tintColor: colors.onTrack },
+  { key: 'easy', label: 'Easy', interval: '1.3×', tintColor: colors.textPrimary },
 ];
-
-const MOCK_CARDS_BY_SUBJECT: Record<string, MockCard[]> = {
-  ES034: [
-    {
-      id: 'es1',
-      front: 'How is Total Float (Slack) calculated for an activity in a CPM network?',
-      back: 'Total Float = LS − ES = LF − EF. Activities on the critical path have zero total float.',
-      hint: 'Compare Late vs Early boundary times.',
-    },
-    {
-      id: 'es2',
-      front: 'State the PERT three-point expected duration formula and variance formula.',
-      back: 'te = (a + 4m + b) / 6; Variance σ² = ((b − a) / 6)².',
-      hint: 'Most likely time m carries a weight of 4.',
-    },
-    {
-      id: 'es3',
-      front: 'Define Expected Monetary Value (EMV) at a chance node in a decision tree.',
-      back: 'EMV = Σ (P_i × Payoff_i) across all mutually exclusive states of nature.',
-      hint: 'Probability-weighted sum of outcomes.',
-    },
-    {
-      id: 'es4',
-      front: 'Which activity should be crashed first when shortening project duration?',
-      back: 'The critical-path activity with the lowest crash cost per unit time: (Crash Cost − Normal Cost) / (Normal Time − Crash Time).',
-      hint: 'Must lie on the critical path and minimize slope.',
-    },
-  ],
-  SOCSCI031: [
-    {
-      id: 'ss1',
-      front:
-        'Differentiate external criticism from internal criticism of a historical source.',
-      back: 'External criticism verifies physical authenticity and provenance; internal criticism evaluates truthfulness, bias, and credibility of content.',
-      hint: 'Authenticity vs credibility.',
-    },
-    {
-      id: 'ss2',
-      front:
-        'How does Pardo de Tavera’s account differ from Governor-General Izquierdo’s report?',
-      back: 'Pardo de Tavera framed it as a localized labor protest over tribute and polo exemptions; Izquierdo portrayed it as a wider separatist conspiracy.',
-      hint: 'Labor mutiny vs nationalist conspiracy.',
-    },
-    {
-      id: 'ss3',
-      front: 'Why is Pigafetta’s chronicle classified as a primary source for 1521?',
-      back: 'Antonio Pigafetta was an eyewitness chronicler aboard the Magellan expedition who recorded contemporaneous observations.',
-      hint: 'Direct eyewitness account.',
-    },
-  ],
-  CPE432: [
-    {
-      id: 'cp1',
-      front:
-        'What memory footprint reduction does FP32 to INT8 post-training quantization yield?',
-      back: '4× weight memory reduction (32 bits → 8 bits per parameter), with typical throughput gains on integer-SIMD MCUs.',
-      hint: 'Compare bit widths: 32 vs 8.',
-    },
-    {
-      id: 'cp2',
-      front: 'Why is dot-product attention scaled by 1 / √d_k before softmax?',
-      back: 'To prevent large dot-product magnitudes from pushing softmax into regions with vanishing gradients.',
-      hint: 'Variance grows linearly with key dimension d_k.',
-    },
-    {
-      id: 'cp3',
-      front:
-        'What distinguishes Post-Training Quantization (PTQ) from Quantization-Aware Training (QAT)?',
-      back: 'PTQ quantizes weights after training using a calibration set; QAT simulates quantization noise during forward/backward passes to recover accuracy.',
-      hint: 'Calibration-only vs simulated quantization during training.',
-    },
-  ],
-  RIZAL031: [
-    {
-      id: 'rz1',
-      front: 'What is the core mandate of Republic Act No. 1425 (Rizal Law, 1956)?',
-      back: 'Requires all Philippine public and private schools, colleges, and universities to include courses on the life, works, and writings of Jose Rizal, notably unexpurgated editions of Noli and Fili.',
-      hint: 'Enacted June 12, 1956.',
-    },
-    {
-      id: 'rz2',
-      front: 'How did the opening of the Suez Canal in 1869 affect the Ilustrado class?',
-      back: 'Shortened travel between Manila and Europe, accelerating trade, liberal ideas, and Filipino students studying in Spain.',
-      hint: 'Travel time dropped from months to ~30 days.',
-    },
-  ],
-};
 
 export default function FlashcardsSessionScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { subjectCode } = useLocalSearchParams<{ subjectCode: string }>();
 
-  const deck = useMemo(
-    () =>
-      MOCK_FLASHCARD_DECKS.find((d) => d.subjectCode === subjectCode) ??
-      MOCK_FLASHCARD_DECKS[0],
-    [subjectCode]
-  );
+  const subjects = useAcademicStore((s) => s.subjects);
+  const flashcards = useAcademicStore((s) => s.flashcards);
+  const addFlashcard = useAcademicStore((s) => s.addFlashcard);
+  const rateFlashcard = useAcademicStore((s) => s.rateFlashcard);
 
-  const cards = useMemo(
-    () => MOCK_CARDS_BY_SUBJECT[deck.subjectCode] ?? MOCK_CARDS_BY_SUBJECT.ES034,
-    [deck.subjectCode]
-  );
+  const subject = useMemo(() => {
+    const normalized = typeof subjectCode === 'string' ? subjectCode.toUpperCase() : '';
+    return (
+      subjects.find((s) => s.code.toUpperCase() === normalized) ??
+      subjects.find((s) => s.isActiveTerm) ??
+      subjects[0]
+    );
+  }, [subjects, subjectCode]);
+
+  const cards = useMemo(() => {
+    if (!subject) return [];
+    return flashcards.filter((c) => c.subjectId === subject.id);
+  }, [flashcards, subject]);
 
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
-  const [counts, setCounts] = useState<Record<RatingKey, number>>({
+  const [counts, setCounts] = useState<Record<SrsRating, number>>({
     again: 0,
     hard: 0,
     good: 0,
     easy: 0,
   });
 
-  const finished = index >= cards.length;
-  const currentCard = finished ? null : cards[index];
-  const progressPct = finished ? 100 : Math.round(((index + 1) / cards.length) * 100);
+  // Add card inline form
+  const [addOpen, setAddOpen] = useState(false);
+  const [frontInput, setFrontInput] = useState('');
+  const [backInput, setBackInput] = useState('');
+  const [hintInput, setHintInput] = useState('');
 
-  const handleRate = (rating: RatingKey) => {
+  const finished = cards.length > 0 && index >= cards.length;
+  const currentCard = !finished && cards.length > 0 ? cards[index] : null;
+  const progressPct =
+    cards.length === 0
+      ? 0
+      : finished
+        ? 100
+        : Math.round(((index + 1) / cards.length) * 100);
+
+  const handleRate = (rating: SrsRating) => {
+    if (!currentCard) return;
+    rateFlashcard(currentCard.id, rating);
     setCounts((prev) => ({ ...prev, [rating]: prev[rating] + 1 }));
     setFlipped(false);
     setHintOpen(false);
@@ -158,6 +83,28 @@ export default function FlashcardsSessionScreen() {
     setHintOpen(false);
     setCounts({ again: 0, hard: 0, good: 0, easy: 0 });
   };
+
+  const handleAddCard = () => {
+    if (!subject || !frontInput.trim() || !backInput.trim()) return;
+    addFlashcard({
+      subjectId: subject.id,
+      front: frontInput.trim(),
+      back: backInput.trim(),
+      hint: hintInput.trim() || null,
+    });
+    setFrontInput('');
+    setBackInput('');
+    setHintInput('');
+    setAddOpen(false);
+  };
+
+  if (!subject) {
+    return (
+      <View style={{ paddingTop: insets.top }} className="flex-1 bg-bg px-6 pt-8">
+        <Text className="font-sans text-sm text-text-muted">Deck not found.</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={{ paddingTop: insets.top }} className="flex-1 bg-bg">
@@ -174,40 +121,107 @@ export default function FlashcardsSessionScreen() {
           </Pressable>
           <View className="flex-row items-center gap-2">
             <View
-              style={{ backgroundColor: deck.colorHex }}
+              style={{ backgroundColor: subject.colorHex }}
               className="w-1.5 h-1.5 rounded-full"
             />
             <Text className="font-sans-semibold text-[15px] text-text-primary">
-              {deck.subjectCode}
+              {subject.code}
             </Text>
           </View>
         </View>
 
-        <Text className="font-mono-medium text-sm text-text-muted">
-          {finished
-            ? `${cards.length} / ${cards.length}`
-            : `${index + 1} / ${cards.length}`}
-        </Text>
+        <View className="flex-row items-center gap-4">
+          <Text className="font-mono-medium text-sm text-text-muted">
+            {cards.length === 0
+              ? '0 / 0'
+              : finished
+                ? `${cards.length} / ${cards.length}`
+                : `${index + 1} / ${cards.length}`}
+          </Text>
+
+          <Pressable
+            onPress={() => setAddOpen((prev) => !prev)}
+            hitSlop={10}
+            className="flex-row items-center gap-1 active:opacity-70"
+          >
+            <Plus size={15} strokeWidth={2} color={colors.accent} />
+            <Text className="font-sans-medium text-xs text-accent">Add</Text>
+          </Pressable>
+        </View>
       </View>
 
       {/* Calm smooth progress bar */}
       <View className="px-6">
         <View className="h-1 w-full rounded-full bg-[#13171E] overflow-hidden">
           <View
-            style={{ width: `${progressPct}%`, backgroundColor: deck.colorHex }}
+            style={{ width: `${progressPct}%`, backgroundColor: subject.colorHex }}
             className="h-full rounded-full opacity-85"
           />
         </View>
       </View>
 
-      {finished ? (
+      {addOpen ? (
+        <View className="mx-6 mt-4 p-4 rounded-2xl bg-[#13171E] gap-3">
+          <TextInput
+            value={frontInput}
+            onChangeText={setFrontInput}
+            placeholder="Question (front)"
+            placeholderTextColor={colors.textDim}
+            className="bg-[#1B212C] rounded-xl px-3.5 py-2.5 font-sans text-sm text-text-primary"
+          />
+          <TextInput
+            value={backInput}
+            onChangeText={setBackInput}
+            placeholder="Answer (back)"
+            placeholderTextColor={colors.textDim}
+            className="bg-[#1B212C] rounded-xl px-3.5 py-2.5 font-sans text-sm text-text-primary"
+          />
+          <TextInput
+            value={hintInput}
+            onChangeText={setHintInput}
+            placeholder="Hint (optional)"
+            placeholderTextColor={colors.textDim}
+            className="bg-[#1B212C] rounded-xl px-3.5 py-2.5 font-sans text-xs text-text-primary"
+          />
+          <View className="flex-row items-center justify-end gap-4 pt-1">
+            <Pressable onPress={() => setAddOpen(false)} hitSlop={8}>
+              <Text className="font-sans text-xs text-text-dim">Cancel</Text>
+            </Pressable>
+            <Pressable
+              onPress={handleAddCard}
+              className="px-4 py-2 rounded-xl bg-accent active:opacity-85"
+            >
+              <Text className="font-sans-semibold text-xs text-bg">Save Card</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      {cards.length === 0 ? (
+        <View className="flex-1 px-6 justify-center">
+          <View className="rounded-3xl bg-[#13171E] p-7">
+            <Text className="font-sans-semibold text-lg text-text-primary">
+              No flashcards yet
+            </Text>
+            <Text className="font-sans text-sm text-text-muted mt-1.5">
+              Add your first card for {subject.code} to start SM-2 spaced repetition.
+            </Text>
+            <Pressable
+              onPress={() => setAddOpen(true)}
+              className="mt-6 py-3.5 rounded-xl bg-accent items-center justify-center active:opacity-85"
+            >
+              <Text className="font-sans-semibold text-sm text-bg">Add Flashcard</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : finished ? (
         <View className="flex-1 px-6 justify-center">
           <View className="rounded-3xl bg-[#13171E] p-7">
             <Text className="font-sans-bold text-2xl text-text-primary">
               Session complete
             </Text>
             <Text className="font-sans text-sm text-text-muted mt-1">
-              {deck.subjectName} ·{' '}
+              {subject.name} ·{' '}
               <Text className="font-mono text-xs text-text-muted">{cards.length}</Text>{' '}
               cards
             </Text>
@@ -281,7 +295,7 @@ export default function FlashcardsSessionScreen() {
                   {flipped ? currentCard.back : currentCard.front}
                 </Text>
 
-                {hintOpen && !flipped ? (
+                {hintOpen && !flipped && currentCard.hint ? (
                   <Text className="font-sans text-sm text-text-muted leading-6 mt-5">
                     {currentCard.hint}
                   </Text>
@@ -293,7 +307,7 @@ export default function FlashcardsSessionScreen() {
                   {flipped ? 'Tap to flip back' : 'Tap to reveal'}
                 </Text>
 
-                {!flipped ? (
+                {!flipped && currentCard.hint ? (
                   <Pressable
                     onPress={() => setHintOpen((prev) => !prev)}
                     hitSlop={12}

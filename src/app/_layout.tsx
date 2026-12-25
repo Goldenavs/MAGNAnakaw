@@ -1,6 +1,6 @@
 import '../global.css';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -18,6 +18,8 @@ import {
   IBMPlexMono_600SemiBold,
   IBMPlexMono_700Bold,
 } from '@expo-google-fonts/ibm-plex-mono';
+import { configureNotifications } from '@/services';
+import { useAcademicStore } from '@/stores/useAcademicStore';
 import { colors } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync();
@@ -35,14 +37,43 @@ export default function RootLayout() {
     IBMPlexMono_600SemiBold,
     IBMPlexMono_700Bold,
   });
+  const [bootReady, setBootReady] = useState(false);
 
   useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded, fontError]);
+    let active = true;
 
-  if (!fontsLoaded && !fontError) {
+    async function bootstrap() {
+      try {
+        useAcademicStore.getState().hydrate();
+      } catch {
+        // Store hydration error will be retried on next mount
+      }
+
+      try {
+        await configureNotifications();
+      } catch {
+        // Notifications channel setup is non-fatal
+      }
+
+      if (active) {
+        setBootReady(true);
+      }
+    }
+
+    void bootstrap();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if ((fontsLoaded || fontError) && bootReady) {
+      void SplashScreen.hideAsync();
+    }
+  }, [fontsLoaded, fontError, bootReady]);
+
+  if ((!fontsLoaded && !fontError) || !bootReady) {
     return null;
   }
 

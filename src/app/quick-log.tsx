@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import {
@@ -11,17 +11,13 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import type { EffortLevel, Subject } from '@/db';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SegmentSwitch } from '@/components/ui/SegmentSwitch';
-import {
-  MOCK_ACTIVE_SUBJECTS,
-  MOCK_SYLLABUS_BY_SUBJECT,
-  type ActiveSubjectUi,
-} from '@/data/mockUi';
+import { useAcademicStore } from '@/stores/useAcademicStore';
 import { colors } from '@/theme/tokens';
 
 type LogMode = 'score' | 'exam' | 'mistake';
-type EffortLevel = 'Light' | 'Medium' | 'Heavy';
 type MistakeSource = 'Quiz' | 'Exam' | 'Practice';
 type ErrorTag = 'Careless' | 'Concept' | 'Misread' | 'Time';
 
@@ -31,51 +27,109 @@ const MODE_OPTIONS = [
   { value: 'mistake', label: 'Mistake' },
 ] as const;
 
-const EFFORT_OPTIONS: readonly EffortLevel[] = ['Light', 'Medium', 'Heavy'];
+const EFFORT_OPTIONS: readonly { value: EffortLevel; label: string }[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'heavy', label: 'Heavy' },
+];
+
 const SOURCE_OPTIONS: readonly MistakeSource[] = ['Quiz', 'Exam', 'Practice'];
 const ERROR_TAG_ROWS: readonly (readonly [ErrorTag, ErrorTag])[] = [
   ['Careless', 'Concept'],
   ['Misread', 'Time'],
 ];
 
-const SUBJECT_GRID_ROWS: [ActiveSubjectUi, ActiveSubjectUi, ActiveSubjectUi][] = [
-  [MOCK_ACTIVE_SUBJECTS[0], MOCK_ACTIVE_SUBJECTS[1], MOCK_ACTIVE_SUBJECTS[2]],
-  [MOCK_ACTIVE_SUBJECTS[3], MOCK_ACTIVE_SUBJECTS[4], MOCK_ACTIVE_SUBJECTS[5]],
-];
+function parseExamDueAt(input: string): string {
+  const trimmed = input.trim();
+  if (trimmed.length > 0) {
+    const direct = Date.parse(trimmed);
+    if (Number.isFinite(direct)) {
+      return new Date(direct).toISOString();
+    }
+    const year = new Date().getFullYear();
+    const cleaned = trimmed.replace('·', ' ').replace(/\s+/g, ' ');
+    const withYear = Date.parse(`${cleaned} ${year}`);
+    if (Number.isFinite(withYear)) {
+      return new Date(withYear).toISOString();
+    }
+  }
+  return new Date(Date.now() + 3 * 86_400_000).toISOString();
+}
 
 export default function QuickLogModal() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string; subject?: string }>();
 
-  const [mode, setMode] = useState<LogMode>('score');
-  const [subjectCode, setSubjectCode] = useState<string>(MOCK_ACTIVE_SUBJECTS[0].code);
+  const subjects = useAcademicStore((s) => s.subjects);
+  const gradingComponents = useAcademicStore((s) => s.gradingComponents);
+  const addAssessment = useAcademicStore((s) => s.addAssessment);
+  const addEvent = useAcademicStore((s) => s.addEvent);
+  const addMistake = useAcademicStore((s) => s.addMistake);
+
+  const activeSubjects = useMemo(
+    () => subjects.filter((s) => s.isActiveTerm),
+    [subjects]
+  );
+
+  const initialMode: LogMode =
+    params.mode === 'exam' || params.mode === 'mistake' ? params.mode : 'score';
+
+  const [mode, setMode] = useState<LogMode>(initialMode);
+  const [subjectId, setSubjectId] = useState<number | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Score state
   const [scoreTitle, setScoreTitle] = useState('');
   const [earned, setEarned] = useState('');
   const [maxScore, setMaxScore] = useState('');
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const [selectedComponentId, setSelectedComponentId] = useState<number | null>(null);
 
   // Exam state
   const [examTitle, setExamTitle] = useState('');
   const [examDateTime, setExamDateTime] = useState('');
-  const [effort, setEffort] = useState<EffortLevel>('Medium');
+  const [effort, setEffort] = useState<EffortLevel>('medium');
 
   // Mistake state
   const [mistakeSource, setMistakeSource] = useState<MistakeSource>('Quiz');
   const [errorTag, setErrorTag] = useState<ErrorTag>('Careless');
   const [mistakeSummary, setMistakeSummary] = useState('');
 
-  const categories = useMemo(
-    () => MOCK_SYLLABUS_BY_SUBJECT[subjectCode] ?? MOCK_SYLLABUS_BY_SUBJECT.DEFAULT,
-    [subjectCode]
-  );
-
-  const activeCategoryId = useMemo(() => {
-    if (selectedCategoryId && categories.some((c) => c.id === selectedCategoryId)) {
-      return selectedCategoryId;
+  const selectedSubject = useMemo(() => {
+    if (subjectId !== null) {
+      const chosen = activeSubjects.find((s) => s.id === subjectId);
+      if (chosen) return chosen;
     }
-    return categories[0]?.id ?? '';
-  }, [categories, selectedCategoryId]);
+    if (typeof params.subject === 'string') {
+      const paramCode = params.subject.toUpperCase();
+      const match = activeSubjects.find((s) => s.code.toUpperCase() === paramCode);
+      if (match) return match;
+    }
+    return activeSubjects[0] ?? null;
+  }, [activeSubjects, params.subject, subjectId]);
+
+  const subjectGridRows = useMemo<Subject[][]>(() => {
+    const rows: Subject[][] = [];
+    for (let i = 0; i < activeSubjects.length; i += 3) {
+      rows.push(activeSubjects.slice(i, i + 3));
+    }
+    return rows;
+  }, [activeSubjects]);
+
+  const categories = useMemo(() => {
+    if (!selectedSubject) return [];
+    const mid = gradingComponents.filter(
+      (c) => c.subjectId === selectedSubject.id && c.term === 'midterm'
+    );
+    if (mid.length > 0) return mid;
+    return gradingComponents.filter((c) => c.subjectId === selectedSubject.id);
+  }, [gradingComponents, selectedSubject]);
+
+  const activeComponentId = useMemo(() => {
+    if (selectedComponentId && categories.some((c) => c.id === selectedComponentId)) {
+      return selectedComponentId;
+    }
+    return categories[0]?.id ?? null;
+  }, [categories, selectedComponentId]);
 
   const computedPct = useMemo(() => {
     const e = parseFloat(earned);
@@ -85,6 +139,65 @@ export default function QuickLogModal() {
     }
     return Math.min(999, Math.max(0, (e / m) * 100));
   }, [earned, maxScore]);
+
+  const handleSave = async () => {
+    setErrorMsg(null);
+    if (!selectedSubject) {
+      setErrorMsg('No active subject selected');
+      return;
+    }
+
+    if (mode === 'score') {
+      const earnedNum = parseFloat(earned);
+      const maxNum = parseFloat(maxScore);
+      if (!activeComponentId) {
+        setErrorMsg('No grading category available');
+        return;
+      }
+      if (!Number.isFinite(earnedNum) || !Number.isFinite(maxNum) || maxNum <= 0) {
+        setErrorMsg('Enter valid earned and max scores');
+        return;
+      }
+      addAssessment({
+        componentId: activeComponentId,
+        title: scoreTitle.trim() || 'Assessment',
+        scoreEarned: Math.max(0, earnedNum),
+        scoreMax: maxNum,
+      });
+      router.back();
+      return;
+    }
+
+    if (mode === 'exam') {
+      if (!examTitle.trim()) {
+        setErrorMsg('Enter an exam or deadline title');
+        return;
+      }
+      await addEvent({
+        subjectId: selectedSubject.id,
+        title: examTitle.trim(),
+        type: 'exam',
+        dueAt: parseExamDueAt(examDateTime),
+        effortLevel: effort,
+        reminderEnabled: true,
+      });
+      router.back();
+      return;
+    }
+
+    if (!mistakeSummary.trim()) {
+      setErrorMsg('Describe what went wrong');
+      return;
+    }
+    addMistake({
+      subjectId: selectedSubject.id,
+      title: mistakeSummary.trim(),
+      source: mistakeSource,
+      errorTag,
+      note: '',
+    });
+    router.back();
+  };
 
   return (
     <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-bg">
@@ -107,7 +220,14 @@ export default function QuickLogModal() {
         />
 
         <View className="px-6 pt-1 pb-4">
-          <SegmentSwitch options={MODE_OPTIONS} value={mode} onChange={setMode} />
+          <SegmentSwitch
+            options={MODE_OPTIONS}
+            value={mode}
+            onChange={(next) => {
+              setMode(next);
+              setErrorMsg(null);
+            }}
+          />
         </View>
 
         <ScrollView
@@ -124,14 +244,14 @@ export default function QuickLogModal() {
           <View className="gap-6">
             {/* 3x2 Borderless Subject Selector */}
             <View className="gap-2">
-              {SUBJECT_GRID_ROWS.map((row, rowIdx) => (
+              {subjectGridRows.map((row, rowIdx) => (
                 <View key={rowIdx} className="flex-row gap-2">
                   {row.map((subject) => {
-                    const active = subject.code === subjectCode;
+                    const active = subject.id === selectedSubject?.id;
                     return (
                       <Pressable
-                        key={subject.code}
-                        onPress={() => setSubjectCode(subject.code)}
+                        key={subject.id}
+                        onPress={() => setSubjectId(subject.id)}
                         className={`flex-1 rounded-xl px-3 py-3 flex-row items-center justify-center gap-2 ${
                           active ? 'bg-[#1E2532]' : 'bg-[#13171E] active:bg-[#1B212C]'
                         }`}
@@ -192,18 +312,18 @@ export default function QuickLogModal() {
                       style={{ fontVariant: ['tabular-nums'] }}
                       className="font-mono-medium text-xs text-accent px-1"
                     >
-                      {computedPct.toFixed(1)}%
+                      {`${computedPct.toFixed(1)}%`}
                     </Text>
                   ) : null}
                 </View>
 
                 <View className="bg-[#13171E] rounded-2xl overflow-hidden">
                   {categories.map((cat, idx) => {
-                    const active = cat.id === activeCategoryId;
+                    const active = cat.id === activeComponentId;
                     return (
                       <View key={cat.id}>
                         <Pressable
-                          onPress={() => setSelectedCategoryId(cat.id)}
+                          onPress={() => setSelectedComponentId(cat.id)}
                           className={`flex-row items-center justify-between px-4 py-3.5 ${
                             active ? 'bg-[#1E2532]' : 'active:bg-[#1B212C]'
                           }`}
@@ -222,7 +342,7 @@ export default function QuickLogModal() {
                               active ? 'text-accent' : 'text-text-dim'
                             }`}
                           >
-                            {cat.weightPct}%
+                            {`${cat.weightPercent}%`}
                           </Text>
                         </Pressable>
                         {idx < categories.length - 1 ? (
@@ -248,19 +368,19 @@ export default function QuickLogModal() {
                 <TextInput
                   value={examDateTime}
                   onChangeText={setExamDateTime}
-                  placeholder="Mar 24 · 10:00"
+                  placeholder="2026-03-24 10:00"
                   placeholderTextColor={colors.textDim}
                   style={{ fontVariant: ['tabular-nums'] }}
                   className="bg-[#13171E] rounded-xl px-4 py-3.5 font-mono text-[15px] text-text-primary"
                 />
 
                 <View className="bg-[#13171E] rounded-xl p-1 flex-row gap-1">
-                  {EFFORT_OPTIONS.map((level) => {
-                    const active = effort === level;
+                  {EFFORT_OPTIONS.map((opt) => {
+                    const active = effort === opt.value;
                     return (
                       <Pressable
-                        key={level}
-                        onPress={() => setEffort(level)}
+                        key={opt.value}
+                        onPress={() => setEffort(opt.value)}
                         className={`flex-1 py-2.5 rounded-lg items-center justify-center ${
                           active ? 'bg-[#1E2532]' : 'active:bg-[#1B212C]'
                         }`}
@@ -270,7 +390,7 @@ export default function QuickLogModal() {
                             active ? 'text-accent' : 'text-text-muted'
                           }`}
                         >
-                          {level}
+                          {opt.label}
                         </Text>
                       </Pressable>
                     );
@@ -340,13 +460,19 @@ export default function QuickLogModal() {
                 />
               </View>
             ) : null}
+
+            {errorMsg ? (
+              <Text className="font-sans text-xs text-status-at-risk px-1">
+                {errorMsg}
+              </Text>
+            ) : null}
           </View>
         </ScrollView>
 
         {/* Thumb-Zone Save Action */}
         <View className="px-6 pb-4 pt-2">
           <Pressable
-            onPress={() => router.back()}
+            onPress={() => void handleSave()}
             className="w-full bg-accent rounded-xl py-4 items-center justify-center active:bg-accent-secondary"
           >
             <Text className="font-sans-semibold text-[15px] text-bg">Save</Text>

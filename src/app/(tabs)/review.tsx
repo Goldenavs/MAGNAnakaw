@@ -1,16 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { type Href, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus } from 'lucide-react-native';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SegmentSwitch } from '@/components/ui/SegmentSwitch';
-import {
-  MOCK_FLASHCARD_DECKS,
-  MOCK_PDFS,
-  MOCK_QUIZZES,
-  type PdfDocUi,
-} from '@/data/mockUi';
+import { useAcademicStore } from '@/stores/useAcademicStore';
 import { colors } from '@/theme/tokens';
 
 type ReviewTab = 'vault' | 'cards' | 'quizzes';
@@ -30,10 +25,12 @@ const VAULT_FILTERS: readonly VaultFilter[] = [
   'Formula',
 ];
 
-function matchesVaultFilter(doc: PdfDocUi, filter: VaultFilter): boolean {
+const IMPORT_TAGS = ['Midterms', 'Finals', 'High-Yield', 'Formula Sheet'] as const;
+
+function matchesVaultFilter(tag: string, filter: VaultFilter): boolean {
   if (filter === 'All') return true;
-  if (filter === 'Formula') return doc.tag === 'Formula Sheet';
-  return doc.tag === filter;
+  if (filter === 'Formula') return tag === 'Formula Sheet' || tag === 'Formula';
+  return tag === filter;
 }
 
 function cleanPdfTitle(filename: string): string {
@@ -44,14 +41,100 @@ export default function ReviewScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
+  const subjects = useAcademicStore((s) => s.subjects);
+  const pdfDocuments = useAcademicStore((s) => s.pdfDocuments);
+  const flashcards = useAcademicStore((s) => s.flashcards);
+  const quizzes = useAcademicStore((s) => s.quizzes);
+  const importPdf = useAcademicStore((s) => s.importPdf);
+  const addQuiz = useAcademicStore((s) => s.addQuiz);
+
+  const activeSubjects = useMemo(
+    () => subjects.filter((s) => s.isActiveTerm),
+    [subjects]
+  );
+
+  const subjectById = useMemo(
+    () => new Map(subjects.map((s) => [s.id, s] as const)),
+    [subjects]
+  );
+
   const [activeTab, setActiveTab] = useState<ReviewTab>('vault');
   const [vaultFilter, setVaultFilter] = useState<VaultFilter>('All');
   const [importOpen, setImportOpen] = useState(false);
+  const [importSubjectId, setImportSubjectId] = useState<number | null>(null);
+  const [importTag, setImportTag] = useState<string>('Midterms');
+  const [importNotice, setImportNotice] = useState<string | null>(null);
+
+  // Quick quiz creator
+  const [quizFormOpen, setQuizFormOpen] = useState(false);
+  const [quizTitle, setQuizTitle] = useState('');
+  const [quizQuestion, setQuizQuestion] = useState('');
+  const [quizOptionA, setQuizOptionA] = useState('');
+  const [quizOptionB, setQuizOptionB] = useState('');
+
+  const selectedImportSubjectId = importSubjectId ?? activeSubjects[0]?.id ?? null;
 
   const filteredPdfs = useMemo(
-    () => MOCK_PDFS.filter((doc) => matchesVaultFilter(doc, vaultFilter)),
-    [vaultFilter]
+    () => pdfDocuments.filter((doc) => matchesVaultFilter(doc.tag, vaultFilter)),
+    [pdfDocuments, vaultFilter]
   );
+
+  const flashcardDecks = useMemo(() => {
+    const nowIso = new Date().toISOString();
+    return activeSubjects.map((subj) => {
+      const subjectCards = flashcards.filter((c) => c.subjectId === subj.id);
+      const dueCount = subjectCards.filter((c) => c.nextReviewAt <= nowIso).length;
+      const masteredCount = subjectCards.filter(
+        (c) => c.intervalDays >= 4 || c.nextReviewAt > nowIso
+      ).length;
+      const masteryPct =
+        subjectCards.length > 0
+          ? Math.round((masteredCount / subjectCards.length) * 100)
+          : 0;
+      return {
+        subjectCode: subj.code,
+        subjectName: subj.name,
+        colorHex: subj.colorHex,
+        totalCount: subjectCards.length,
+        dueCount,
+        masteryPct,
+      };
+    });
+  }, [activeSubjects, flashcards]);
+
+  const handleImportPdf = async () => {
+    if (!selectedImportSubjectId) return;
+    try {
+      const created = await importPdf(selectedImportSubjectId, importTag);
+      if (created) {
+        setImportNotice(`Saved ${cleanPdfTitle(created.title)}`);
+        setImportOpen(false);
+      }
+    } catch {
+      setImportNotice('Unable to import PDF');
+    }
+  };
+
+  const handleCreateQuiz = () => {
+    if (!selectedImportSubjectId || !quizTitle.trim()) return;
+    const questions =
+      quizQuestion.trim() && quizOptionA.trim() && quizOptionB.trim()
+        ? [
+            {
+              question: quizQuestion.trim(),
+              optionsJson: JSON.stringify([quizOptionA.trim(), quizOptionB.trim()]),
+              correctAnswer: quizOptionA.trim(),
+              explanation: null,
+            },
+          ]
+        : [];
+    addQuiz({ subjectId: selectedImportSubjectId, title: quizTitle.trim() }, questions);
+    setQuizTitle('');
+    setQuizQuestion('');
+    setQuizOptionA('');
+    setQuizOptionB('');
+    setQuizFormOpen(false);
+  };
 
   return (
     <View style={{ paddingTop: insets.top }} className="flex-1 bg-bg">
@@ -59,23 +142,173 @@ export default function ReviewScreen() {
         title="Review"
         right={
           <Pressable
-            onPress={() => setImportOpen((prev) => !prev)}
+            onPress={() => {
+              if (activeTab === 'quizzes') {
+                setQuizFormOpen((prev) => !prev);
+                setImportOpen(false);
+              } else {
+                setImportOpen((prev) => !prev);
+                setQuizFormOpen(false);
+              }
+            }}
             hitSlop={10}
             className="flex-row items-center gap-1 py-1 active:opacity-70"
           >
             <Plus size={15} strokeWidth={2} color={colors.accent} />
-            <Text className="font-sans-medium text-sm text-accent">Import</Text>
+            <Text className="font-sans-medium text-sm text-accent">
+              {activeTab === 'quizzes' ? 'New' : 'Import'}
+            </Text>
           </Pressable>
         }
       />
 
       {importOpen ? (
-        <View className="mx-6 mb-4 px-4 py-3.5 rounded-2xl bg-[#13171E] flex-row items-center justify-between">
-          <Text className="font-sans text-sm text-text-muted">
-            Offline PDF vault ready for local files
+        <View className="mx-6 mb-4 p-4 rounded-2xl bg-[#13171E] gap-3.5">
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 14 }}
+          >
+            {activeSubjects.map((subj) => {
+              const active = subj.id === selectedImportSubjectId;
+              return (
+                <Pressable
+                  key={subj.id}
+                  onPress={() => setImportSubjectId(subj.id)}
+                  className="py-1"
+                >
+                  <Text
+                    className={`text-xs ${
+                      active
+                        ? 'font-sans-semibold text-accent'
+                        : 'font-sans-medium text-text-muted'
+                    }`}
+                  >
+                    {subj.code}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 14 }}
+          >
+            {IMPORT_TAGS.map((tag) => {
+              const active = tag === importTag;
+              return (
+                <Pressable key={tag} onPress={() => setImportTag(tag)} className="py-1">
+                  <Text
+                    className={`text-xs ${
+                      active
+                        ? 'font-sans-semibold text-text-primary'
+                        : 'font-sans text-text-dim'
+                    }`}
+                  >
+                    {tag === 'Formula Sheet' ? 'Formula' : tag}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <View className="flex-row items-center justify-end gap-4 pt-1">
+            <Pressable onPress={() => setImportOpen(false)} hitSlop={8}>
+              <Text className="font-sans text-xs text-text-dim">Cancel</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => void handleImportPdf()}
+              className="px-4 py-2 rounded-xl bg-accent active:opacity-85"
+            >
+              <Text className="font-sans-semibold text-xs text-bg">Choose PDF</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      {quizFormOpen ? (
+        <View className="mx-6 mb-4 p-4 rounded-2xl bg-[#13171E] gap-3">
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 14 }}
+          >
+            {activeSubjects.map((subj) => {
+              const active = subj.id === selectedImportSubjectId;
+              return (
+                <Pressable
+                  key={subj.id}
+                  onPress={() => setImportSubjectId(subj.id)}
+                  className="py-1"
+                >
+                  <Text
+                    className={`text-xs ${
+                      active
+                        ? 'font-sans-semibold text-accent'
+                        : 'font-sans-medium text-text-muted'
+                    }`}
+                  >
+                    {subj.code}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <TextInput
+            value={quizTitle}
+            onChangeText={setQuizTitle}
+            placeholder="Quiz title"
+            placeholderTextColor={colors.textDim}
+            className="bg-[#1B212C] rounded-xl px-3.5 py-2.5 font-sans text-sm text-text-primary"
+          />
+          <TextInput
+            value={quizQuestion}
+            onChangeText={setQuizQuestion}
+            placeholder="First question (optional)"
+            placeholderTextColor={colors.textDim}
+            className="bg-[#1B212C] rounded-xl px-3.5 py-2.5 font-sans text-sm text-text-primary"
+          />
+          <View className="flex-row gap-2">
+            <TextInput
+              value={quizOptionA}
+              onChangeText={setQuizOptionA}
+              placeholder="Correct answer"
+              placeholderTextColor={colors.textDim}
+              className="flex-1 bg-[#1B212C] rounded-xl px-3 py-2 font-sans text-xs text-text-primary"
+            />
+            <TextInput
+              value={quizOptionB}
+              onChangeText={setQuizOptionB}
+              placeholder="Distractor"
+              placeholderTextColor={colors.textDim}
+              className="flex-1 bg-[#1B212C] rounded-xl px-3 py-2 font-sans text-xs text-text-primary"
+            />
+          </View>
+
+          <View className="flex-row items-center justify-end gap-4 pt-1">
+            <Pressable onPress={() => setQuizFormOpen(false)} hitSlop={8}>
+              <Text className="font-sans text-xs text-text-dim">Cancel</Text>
+            </Pressable>
+            <Pressable
+              onPress={handleCreateQuiz}
+              className="px-4 py-2 rounded-xl bg-accent active:opacity-85"
+            >
+              <Text className="font-sans-semibold text-xs text-bg">Create Quiz</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      {importNotice ? (
+        <View className="mx-6 mb-4 px-4 py-3 rounded-2xl bg-[#13171E] flex-row items-center justify-between">
+          <Text className="font-sans text-xs text-text-muted flex-1 pr-3">
+            {importNotice}
           </Text>
-          <Pressable onPress={() => setImportOpen(false)} hitSlop={8}>
-            <Text className="font-sans-medium text-sm text-text-primary">Close</Text>
+          <Pressable onPress={() => setImportNotice(null)} hitSlop={8}>
+            <Text className="font-sans-medium text-xs text-text-dim">Dismiss</Text>
           </Pressable>
         </View>
       ) : null}
@@ -121,39 +354,41 @@ export default function ReviewScreen() {
           </ScrollView>
 
           <View className="rounded-2xl bg-[#13171E] overflow-hidden">
-            {filteredPdfs.map((doc, idx) => (
-              <Pressable
-                key={doc.id}
-                onPress={() => router.push(`/pdf/${doc.id}` as Href)}
-                className={`px-5 py-4 flex-row items-center gap-3.5 active:bg-[#1B212C] ${
-                  idx > 0 ? 'border-t border-white/[0.04]' : ''
-                }`}
-              >
-                <View
-                  style={{ backgroundColor: doc.colorHex }}
-                  className="w-1.5 h-1.5 rounded-full"
-                />
-                <View className="flex-1">
-                  <Text
-                    numberOfLines={1}
-                    className="font-sans-medium text-[15px] text-text-primary"
-                  >
-                    {cleanPdfTitle(doc.title)}
-                  </Text>
-                  <Text className="font-sans text-[13px] text-text-muted mt-0.5">
-                    {doc.subjectCode} ·{' '}
-                    <Text className="font-mono text-xs text-text-muted">
-                      {doc.pages}p
+            {filteredPdfs.map((doc, idx) => {
+              const subj = subjectById.get(doc.subjectId);
+              return (
+                <Pressable
+                  key={doc.id}
+                  onPress={() => router.push(`/pdf/${doc.id}` as Href)}
+                  className={`px-5 py-4 flex-row items-center gap-3.5 active:bg-[#1B212C] ${
+                    idx > 0 ? 'border-t border-white/[0.04]' : ''
+                  }`}
+                >
+                  <View
+                    style={{ backgroundColor: subj?.colorHex ?? colors.accent }}
+                    className="w-1.5 h-1.5 rounded-full"
+                  />
+                  <View className="flex-1">
+                    <Text
+                      numberOfLines={1}
+                      className="font-sans-medium text-[15px] text-text-primary"
+                    >
+                      {cleanPdfTitle(doc.title)}
                     </Text>
-                  </Text>
-                </View>
-              </Pressable>
-            ))}
+                    <Text className="font-sans text-[13px] text-text-muted mt-0.5">
+                      {subj?.code ?? 'Course'} · {doc.tag}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
 
             {filteredPdfs.length === 0 ? (
               <View className="px-5 py-8">
                 <Text className="font-sans text-sm text-text-dim">
-                  No documents in {vaultFilter}
+                  {vaultFilter === 'All'
+                    ? 'No PDFs imported yet'
+                    : `No documents in ${vaultFilter}`}
                 </Text>
               </View>
             ) : null}
@@ -168,7 +403,7 @@ export default function ReviewScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View className="rounded-2xl bg-[#13171E] overflow-hidden">
-            {MOCK_FLASHCARD_DECKS.map((deck, idx) => (
+            {flashcardDecks.map((deck, idx) => (
               <Pressable
                 key={deck.subjectCode}
                 onPress={() => router.push(`/flashcards/${deck.subjectCode}` as Href)}
@@ -218,37 +453,48 @@ export default function ReviewScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View className="rounded-2xl bg-[#13171E] overflow-hidden">
-            {MOCK_QUIZZES.map((quiz, idx) => (
-              <Pressable
-                key={quiz.id}
-                onPress={() => router.push(`/quiz/${quiz.id}` as Href)}
-                className={`px-5 py-4 flex-row items-center justify-between gap-4 active:bg-[#1B212C] ${
-                  idx > 0 ? 'border-t border-white/[0.04]' : ''
-                }`}
-              >
-                <View className="flex-row items-center gap-3.5 flex-1">
-                  <View
-                    style={{ backgroundColor: quiz.colorHex }}
-                    className="w-1.5 h-1.5 rounded-full"
-                  />
-                  <View className="flex-1">
-                    <Text
-                      numberOfLines={1}
-                      className="font-sans-medium text-[15px] text-text-primary"
-                    >
-                      {quiz.title}
-                    </Text>
-                    <Text className="font-sans text-[13px] text-text-muted mt-0.5">
-                      {quiz.subjectCode}
-                    </Text>
-                  </View>
-                </View>
-
-                <Text className="font-mono-medium text-[15px] text-text-primary">
-                  {quiz.lastScorePct !== null ? `${quiz.lastScorePct}%` : '—'}
+            {quizzes.length === 0 ? (
+              <View className="px-5 py-8">
+                <Text className="font-sans text-sm text-text-dim">
+                  No quizzes created yet · Tap + New to add one
                 </Text>
-              </Pressable>
-            ))}
+              </View>
+            ) : (
+              quizzes.map((quiz, idx) => {
+                const subj = subjectById.get(quiz.subjectId);
+                return (
+                  <Pressable
+                    key={quiz.id}
+                    onPress={() => router.push(`/quiz/${quiz.id}` as Href)}
+                    className={`px-5 py-4 flex-row items-center justify-between gap-4 active:bg-[#1B212C] ${
+                      idx > 0 ? 'border-t border-white/[0.04]' : ''
+                    }`}
+                  >
+                    <View className="flex-row items-center gap-3.5 flex-1">
+                      <View
+                        style={{ backgroundColor: subj?.colorHex ?? colors.accent }}
+                        className="w-1.5 h-1.5 rounded-full"
+                      />
+                      <View className="flex-1">
+                        <Text
+                          numberOfLines={1}
+                          className="font-sans-medium text-[15px] text-text-primary"
+                        >
+                          {quiz.title}
+                        </Text>
+                        <Text className="font-sans text-[13px] text-text-muted mt-0.5">
+                          {subj?.code ?? 'Course'}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <Text className="font-mono-medium text-[15px] text-text-primary">
+                      {quiz.lastScore !== null ? `${Math.round(quiz.lastScore)}%` : '—'}
+                    </Text>
+                  </Pressable>
+                );
+              })
+            )}
           </View>
         </ScrollView>
       ) : null}

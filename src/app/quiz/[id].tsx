@@ -1,185 +1,112 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Check, X } from 'lucide-react-native';
-import { MOCK_QUIZZES } from '@/data/mockUi';
+import { useAcademicStore } from '@/stores/useAcademicStore';
 import { colors } from '@/theme/tokens';
-
-interface QuizQuestion {
-  id: string;
-  prompt: string;
-  options: readonly [string, string, string, string];
-  correctIndex: number;
-  explanation: string;
-}
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
 
-const MOCK_QUESTIONS_BY_QUIZ: Record<string, QuizQuestion[]> = {
-  q1: [
-    {
-      id: 'q1-1',
-      prompt:
-        'An option yields PHP 200k with probability 0.6 and loses PHP 50k with probability 0.4. What is its Expected Monetary Value (EMV)?',
-      options: ['PHP 100,000', 'PHP 120,000', 'PHP 80,000', 'PHP 140,000'],
-      correctIndex: 0,
-      explanation:
-        'EMV = (0.6 × 200,000) + (0.4 × −50,000) = 120,000 − 20,000 = PHP 100,000.',
-    },
-    {
-      id: 'q1-2',
-      prompt:
-        'In a decision tree, which node type represents a controllable management choice?',
-      options: [
-        'Chance node (circle)',
-        'Decision node (square)',
-        'Terminal node (triangle)',
-        'Event arc (dashed)',
-      ],
-      correctIndex: 1,
-      explanation:
-        'Square nodes represent decision points controlled by the engineer; circles represent uncertain states of nature.',
-    },
-    {
-      id: 'q1-3',
-      prompt: 'What is the Expected Value of Perfect Information (EVPI) equal to?',
-      options: [
-        'EMV under certainty minus best EMV without information',
-        'Best EMV divided by total probability',
-        'Worst-case payoff minus minimax regret',
-        'Sum of all branch probabilities times max payoff',
-      ],
-      correctIndex: 0,
-      explanation:
-        'EVPI = EVwPI − max(EMV), setting the upper bound on what to pay for market or technical research.',
-    },
-    {
-      id: 'q1-4',
-      prompt:
-        'Which criterion selects the alternative that minimizes the maximum possible opportunity loss?',
-      options: ['Maximax', 'Maximin', 'Minimax Regret', 'Laplace Equal Likelihood'],
-      correctIndex: 2,
-      explanation:
-        'Minimax Regret constructs a regret table per state of nature and chooses the row with the smallest maximum regret.',
-    },
-  ],
-  q2: [
-    {
-      id: 'q2-1',
-      prompt:
-        'What is the time complexity of standard scaled dot-product self-attention with sequence length N?',
-      options: ['O(N)', 'O(N log N)', 'O(N²)', 'O(1)'],
-      correctIndex: 2,
-      explanation:
-        'QKᵀ computes pairwise interactions across all N tokens, yielding O(N²) time and memory.',
-    },
-    {
-      id: 'q2-2',
-      prompt:
-        'Which quantization format reduces FP32 weights to 25% of original RAM footprint?',
-      options: ['FP16', 'BF16', 'INT8', 'FP64'],
-      correctIndex: 2,
-      explanation:
-        'INT8 uses 8 bits per parameter vs 32 bits for FP32, reducing weight memory by 4× (to 25%).',
-    },
-    {
-      id: 'q2-3',
-      prompt:
-        'What is the primary purpose of depthwise separable convolutions in edge vision models?',
-      options: [
-        'Increase parameter count for deeper gradients',
-        'Factorize spatial and channel filtering to cut MACs',
-        'Eliminate all activation functions',
-        'Replace quantization calibration',
-      ],
-      correctIndex: 1,
-      explanation:
-        'Splitting standard conv into depthwise + 1×1 pointwise drastically reduces multiply-accumulate operations.',
-    },
-  ],
-  q3: [
-    {
-      id: 'q3-1',
-      prompt:
-        'Which artifact is classified as a primary source for the 1898 Philippine Declaration of Independence?',
-      options: [
-        'A 2015 university history textbook',
-        'The Acta de la Proclamación de Independencia signed in Kawit',
-        'A modern documentary script',
-        'An encyclopedia entry on Aguinaldo',
-      ],
-      correctIndex: 1,
-      explanation:
-        'The original proclamation document created at the time of the event is a direct primary source.',
-    },
-    {
-      id: 'q3-2',
-      prompt:
-        'Checking the ink chemistry and paper watermark of a 19th-century manuscript is an example of:',
-      options: [
-        'Internal criticism',
-        'External criticism',
-        'Historiographical synthesis',
-        'Secondary corroboration',
-      ],
-      correctIndex: 1,
-      explanation:
-        'External criticism tests physical authenticity and provenance before evaluating content credibility.',
-    },
-  ],
-  q4: [
-    {
-      id: 'q4-1',
-      prompt:
-        'Who was the principal sponsor of the Rizal Bill (Senate Bill No. 438) in 1956?',
-      options: [
-        'Claro M. Recto',
-        'Manuel L. Quezon',
-        'Sergio Osmeña',
-        'Carlos P. Romulo',
-      ],
-      correctIndex: 0,
-      explanation:
-        'Senator Claro M. Recto authored and championed the Rizal Bill, later enacted as RA 1425.',
-    },
-    {
-      id: 'q4-2',
-      prompt: 'In what year was Noli Me Tangere first published in Berlin?',
-      options: ['1882', '1887', '1891', '1896'],
-      correctIndex: 1,
-      explanation:
-        'Noli Me Tangere was printed in Berlin in 1887 with financial assistance from Maximo Viola.',
-    },
-  ],
-};
+interface ParsedQuestion {
+  id: number;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string | null;
+}
+
+function parseOptions(
+  optionsJson: string,
+  correctAnswer: string
+): {
+  options: string[];
+  correctIndex: number;
+} {
+  try {
+    const parsed: unknown = JSON.parse(optionsJson);
+    if (Array.isArray(parsed)) {
+      const options = parsed.map((v) => String(v));
+      const idx = options.findIndex((opt) => opt === correctAnswer);
+      return { options, correctIndex: idx >= 0 ? idx : 0 };
+    }
+  } catch {
+    // Fallback to single option
+  }
+  return { options: [correctAnswer], correctIndex: 0 };
+}
 
 export default function QuizRunnerScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
+  const quizzes = useAcademicStore((s) => s.quizzes);
+  const quizQuestions = useAcademicStore((s) => s.quizQuestions);
+  const quizAttempts = useAcademicStore((s) => s.quizAttempts);
+  const subjects = useAcademicStore((s) => s.subjects);
+  const recordQuizAttempt = useAcademicStore((s) => s.recordQuizAttempt);
+
+  const numericId = Number(id);
   const quiz = useMemo(
-    () => MOCK_QUIZZES.find((q) => q.id === id) ?? MOCK_QUIZZES[0],
-    [id]
+    () => quizzes.find((q) => q.id === numericId) ?? null,
+    [quizzes, numericId]
   );
 
-  const questions = useMemo(
-    () => MOCK_QUESTIONS_BY_QUIZ[quiz.id] ?? MOCK_QUESTIONS_BY_QUIZ.q1,
-    [quiz.id]
+  const subject = useMemo(
+    () => (quiz ? (subjects.find((s) => s.id === quiz.subjectId) ?? null) : null),
+    [quiz, subjects]
+  );
+
+  const questions = useMemo<ParsedQuestion[]>(() => {
+    if (!quiz) return [];
+    return quizQuestions
+      .filter((q) => q.quizId === quiz.id)
+      .map((q) => {
+        const { options, correctIndex } = parseOptions(q.optionsJson, q.correctAnswer);
+        return {
+          id: q.id,
+          prompt: q.question,
+          options,
+          correctIndex,
+          explanation: q.explanation,
+        };
+      });
+  }, [quiz, quizQuestions]);
+
+  const attempts = useMemo(
+    () => (quiz ? quizAttempts.filter((a) => a.quizId === quiz.id) : []),
+    [quiz, quizAttempts]
   );
 
   const [index, setIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [results, setResults] = useState<boolean[]>([]);
+  const recordedRef = useRef(false);
 
-  const finished = index >= questions.length;
-  const currentQuestion = finished ? null : questions[index];
+  const finished = questions.length > 0 && index >= questions.length;
+  const currentQuestion = !finished && questions.length > 0 ? questions[index] : null;
   const hasAnswered = selectedIndex !== null;
   const isCorrect =
     currentQuestion !== null && selectedIndex === currentQuestion.correctIndex;
 
-  const progressPct = finished ? 100 : Math.round(((index + 1) / questions.length) * 100);
+  const correctCount = results.filter(Boolean).length;
+  const finalScorePct =
+    questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
+
+  useEffect(() => {
+    if (finished && quiz && !recordedRef.current) {
+      recordedRef.current = true;
+      recordQuizAttempt(quiz.id, finalScorePct);
+    }
+  }, [finished, quiz, finalScorePct, recordQuizAttempt]);
+
+  const progressPct =
+    questions.length === 0
+      ? 0
+      : finished
+        ? 100
+        : Math.round(((index + 1) / questions.length) * 100);
 
   const handleSelectOption = (optIdx: number) => {
     if (hasAnswered || !currentQuestion) return;
@@ -194,14 +121,26 @@ export default function QuizRunnerScreen() {
   };
 
   const handleRetry = () => {
+    recordedRef.current = false;
     setIndex(0);
     setSelectedIndex(null);
     setResults([]);
   };
 
-  const correctCount = results.filter(Boolean).length;
-  const finalScorePct =
-    questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
+  if (!quiz) {
+    return (
+      <View style={{ paddingTop: insets.top }} className="flex-1 bg-bg px-6 pt-6">
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={12}
+          className="w-9 h-9 rounded-xl bg-[#13171E] items-center justify-center mb-6"
+        >
+          <ArrowLeft size={18} strokeWidth={1.75} color={colors.textPrimary} />
+        </Pressable>
+        <Text className="font-sans text-sm text-text-muted">Quiz not found.</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={{ paddingTop: insets.top }} className="flex-1 bg-bg">
@@ -226,20 +165,22 @@ export default function QuizRunnerScreen() {
             </Text>
             <View className="flex-row items-center gap-2 mt-0.5">
               <View
-                style={{ backgroundColor: quiz.colorHex }}
+                style={{ backgroundColor: subject?.colorHex ?? colors.accent }}
                 className="w-1.5 h-1.5 rounded-full"
               />
               <Text className="font-sans text-xs text-text-muted">
-                {quiz.subjectCode}
+                {subject?.code ?? 'Course'}
               </Text>
             </View>
           </View>
         </View>
 
         <Text className="font-mono-medium text-sm text-text-muted">
-          {finished
-            ? `${questions.length} / ${questions.length}`
-            : `${index + 1} / ${questions.length}`}
+          {questions.length === 0
+            ? '0 / 0'
+            : finished
+              ? `${questions.length} / ${questions.length}`
+              : `${index + 1} / ${questions.length}`}
         </Text>
       </View>
 
@@ -247,13 +188,27 @@ export default function QuizRunnerScreen() {
       <View className="px-6">
         <View className="h-1 w-full rounded-full bg-[#13171E] overflow-hidden">
           <View
-            style={{ width: `${progressPct}%`, backgroundColor: quiz.colorHex }}
+            style={{
+              width: `${progressPct}%`,
+              backgroundColor: subject?.colorHex ?? colors.accent,
+            }}
             className="h-full rounded-full opacity-85"
           />
         </View>
       </View>
 
-      {finished ? (
+      {questions.length === 0 ? (
+        <View className="flex-1 px-6 justify-center">
+          <View className="rounded-3xl bg-[#13171E] p-7">
+            <Text className="font-sans-semibold text-lg text-text-primary">
+              No questions in this quiz
+            </Text>
+            <Text className="font-sans text-sm text-text-muted mt-1.5">
+              Create a new quiz with questions from the Review tab.
+            </Text>
+          </View>
+        </View>
+      ) : finished ? (
         <ScrollView
           className="flex-1"
           contentContainerStyle={{
@@ -284,6 +239,7 @@ export default function QuizRunnerScreen() {
                 {questions.length}
               </Text>{' '}
               correct
+              {attempts.length > 0 ? ` · ${attempts.length} attempts` : ''}
             </Text>
 
             <View className="mt-7 rounded-2xl bg-[#1B212C]/50 overflow-hidden">
@@ -347,7 +303,7 @@ export default function QuizRunnerScreen() {
               {currentQuestion.prompt}
             </Text>
 
-            {/* 4 spacious #13171E rounded-2xl option rows */}
+            {/* Spacious #13171E rounded-2xl option rows */}
             <View className="gap-3">
               {currentQuestion.options.map((opt, optIdx) => {
                 const isSelected = selectedIndex === optIdx;
@@ -368,7 +324,7 @@ export default function QuizRunnerScreen() {
 
                 return (
                   <Pressable
-                    key={OPTION_LETTERS[optIdx]}
+                    key={`${currentQuestion.id}-${optIdx}`}
                     onPress={() => handleSelectOption(optIdx)}
                     disabled={hasAnswered}
                     style={{ backgroundColor: bgColor }}
@@ -378,7 +334,7 @@ export default function QuizRunnerScreen() {
                       style={{ color: letterColor }}
                       className="font-mono-medium text-xs w-4"
                     >
-                      {OPTION_LETTERS[optIdx]}
+                      {OPTION_LETTERS[optIdx] ?? String(optIdx + 1)}
                     </Text>
 
                     <Text className="flex-1 font-sans text-[15px] leading-6 text-text-primary">
@@ -407,9 +363,11 @@ export default function QuizRunnerScreen() {
                 >
                   {isCorrect ? 'Correct' : 'Incorrect'}
                 </Text>
-                <Text className="font-sans text-sm leading-6 text-text-muted">
-                  {currentQuestion.explanation}
-                </Text>
+                {currentQuestion.explanation ? (
+                  <Text className="font-sans text-sm leading-6 text-text-muted">
+                    {currentQuestion.explanation}
+                  </Text>
+                ) : null}
               </View>
             ) : null}
           </ScrollView>

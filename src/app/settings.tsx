@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -7,55 +7,84 @@ import {
   ChevronRight,
   Download,
   FileSpreadsheet,
+  Minus,
+  Plus,
   Upload,
 } from 'lucide-react-native';
+import { useAcademicStore } from '@/stores/useAcademicStore';
 import { colors } from '@/theme/tokens';
 
-type LeadTimeKey = '7d' | '3d' | '1d' | '2h';
 type DataActionKey = 'export' | 'restore' | 'import_csv';
 
-const LEAD_TIMES: readonly LeadTimeKey[] = ['7d', '3d', '1d', '2h'] as const;
+const LEAD_TIME_OPTIONS = [
+  { key: '7d', minutes: 10080 },
+  { key: '3d', minutes: 4320 },
+  { key: '1d', minutes: 1440 },
+  { key: '2h', minutes: 120 },
+] as const;
 
 const DATA_ROWS: {
   key: DataActionKey;
   label: string;
-  feedback: string;
   Icon: typeof Download;
 }[] = [
-  {
-    key: 'export',
-    label: 'Export JSON',
-    feedback: 'Ready',
-    Icon: Download,
-  },
-  {
-    key: 'restore',
-    label: 'Restore JSON',
-    feedback: 'Select file',
-    Icon: Upload,
-  },
-  {
-    key: 'import_csv',
-    label: 'Import CSV',
-    feedback: 'Select file',
-    Icon: FileSpreadsheet,
-  },
+  { key: 'export', label: 'Export JSON', Icon: Download },
+  { key: 'restore', label: 'Restore JSON', Icon: Upload },
+  { key: 'import_csv', label: 'Import CSV', Icon: FileSpreadsheet },
 ];
 
 export default function SettingsScreen() {
   const router = useRouter();
 
-  const [leadTimes, setLeadTimes] = useState<Record<LeadTimeKey, boolean>>({
-    '7d': true,
-    '3d': true,
-    '1d': true,
-    '2h': false,
-  });
+  const subjects = useAcademicStore((s) => s.subjects);
+  const settings = useAcademicStore((s) => s.settings);
+  const updateTargetGwa = useAcademicStore((s) => s.updateTargetGwa);
+  const toggleReminderOffset = useAcademicStore((s) => s.toggleReminderOffset);
+  const exportBackup = useAcademicStore((s) => s.exportBackup);
+  const restoreBackup = useAcademicStore((s) => s.restoreBackup);
+  const importBaselineCsv = useAcademicStore((s) => s.importBaselineCsv);
 
-  const [activeAction, setActiveAction] = useState<DataActionKey | null>(null);
+  const [actionStatus, setActionStatus] = useState<{
+    key: DataActionKey;
+    message: string;
+  } | null>(null);
 
-  const toggleLeadTime = (key: LeadTimeKey) => {
-    setLeadTimes((prev) => ({ ...prev, [key]: !prev[key] }));
+  const unitTotals = useMemo(() => {
+    let gwaUnits = 0;
+    let nstpUnits = 0;
+    for (const s of subjects) {
+      if (s.isGwaCounted) gwaUnits += s.totalUnits;
+      else nstpUnits += s.totalUnits;
+    }
+    return { gwaUnits, nstpUnits };
+  }, [subjects]);
+
+  const handleDataAction = async (key: DataActionKey) => {
+    try {
+      if (key === 'export') {
+        await exportBackup();
+        setActionStatus({ key, message: 'Exported' });
+        return;
+      }
+      if (key === 'restore') {
+        const res = await restoreBackup();
+        if (!res) return;
+        setActionStatus({
+          key,
+          message: res.ok ? 'Restored' : (res.error ?? 'Failed'),
+        });
+        return;
+      }
+      const csv = await importBaselineCsv();
+      if (!csv) return;
+      setActionStatus({
+        key,
+        message:
+          csv.imported > 0 ? `Imported ${csv.imported}` : (csv.errors[0] ?? 'No matches'),
+      });
+    } catch {
+      setActionStatus({ key, message: 'Action failed' });
+    }
   };
 
   return (
@@ -90,11 +119,30 @@ export default function SettingsScreen() {
               Target
             </Text>
             <View className="bg-[#13171E] rounded-2xl px-5">
-              <View className="flex-row items-center justify-between py-4">
+              <View className="flex-row items-center justify-between py-3.5">
                 <Text className="font-sans-medium text-[15px] text-text-primary">
                   Cumulative GWA
                 </Text>
-                <Text className="font-mono-semibold text-[15px] text-accent">4.60</Text>
+
+                <View className="flex-row items-center gap-2">
+                  <Pressable
+                    onPress={() => updateTargetGwa(settings.targetCumGwa - 0.05)}
+                    accessibilityLabel="Decrease target GWA"
+                    className="w-8 h-8 rounded-lg bg-[#1B212C] items-center justify-center active:bg-white/10"
+                  >
+                    <Minus size={13} strokeWidth={2} color={colors.textPrimary} />
+                  </Pressable>
+                  <Text className="w-11 text-center font-mono-semibold text-[15px] text-accent">
+                    {settings.targetCumGwa.toFixed(2)}
+                  </Text>
+                  <Pressable
+                    onPress={() => updateTargetGwa(settings.targetCumGwa + 0.05)}
+                    accessibilityLabel="Increase target GWA"
+                    className="w-8 h-8 rounded-lg bg-[#1B212C] items-center justify-center active:bg-white/10"
+                  >
+                    <Plus size={13} strokeWidth={2} color={colors.textPrimary} />
+                  </Pressable>
+                </View>
               </View>
 
               <View className="h-[1px] bg-white/[0.04]" />
@@ -125,13 +173,13 @@ export default function SettingsScreen() {
               Reminders
             </Text>
             <View className="bg-[#13171E] rounded-2xl p-2 flex-row gap-2">
-              {LEAD_TIMES.map((key) => {
-                const active = leadTimes[key];
+              {LEAD_TIME_OPTIONS.map((opt) => {
+                const active = settings.reminderOffsetsMinutes.includes(opt.minutes);
                 return (
                   <Pressable
-                    key={key}
-                    onPress={() => toggleLeadTime(key)}
-                    accessibilityLabel={`Toggle ${key} reminder`}
+                    key={opt.key}
+                    onPress={() => void toggleReminderOffset(opt.minutes)}
+                    accessibilityLabel={`Toggle ${opt.key} reminder`}
                     className={`flex-1 py-3.5 rounded-xl items-center justify-center ${
                       active ? 'bg-[#1E2532]' : 'bg-transparent'
                     }`}
@@ -143,7 +191,7 @@ export default function SettingsScreen() {
                           : 'font-mono-medium text-text-muted'
                       }`}
                     >
-                      {key}
+                      {opt.key}
                     </Text>
                   </Pressable>
                 );
@@ -159,13 +207,13 @@ export default function SettingsScreen() {
             <View className="bg-[#13171E] rounded-2xl px-5">
               {DATA_ROWS.map((row, idx) => {
                 const Icon = row.Icon;
-                const isSelected = activeAction === row.key;
+                const isSelected = actionStatus?.key === row.key;
                 const isLast = idx === DATA_ROWS.length - 1;
 
                 return (
                   <View key={row.key}>
                     <Pressable
-                      onPress={() => setActiveAction(row.key)}
+                      onPress={() => void handleDataAction(row.key)}
                       className="flex-row items-center justify-between py-4 active:opacity-70"
                     >
                       <View className="flex-row items-center gap-3.5">
@@ -179,9 +227,9 @@ export default function SettingsScreen() {
                         </Text>
                       </View>
 
-                      {isSelected ? (
+                      {isSelected && actionStatus ? (
                         <Text className="font-sans-medium text-xs text-accent">
-                          {row.feedback}
+                          {actionStatus.message}
                         </Text>
                       ) : (
                         <ChevronRight
@@ -200,7 +248,7 @@ export default function SettingsScreen() {
 
           {/* Quiet Footer */}
           <Text className="font-sans text-xs text-text-dim text-center pt-2">
-            BS CpE 2018–2019 · 187u GWA · 6u NSTP · v1.0.0
+            {`BS CpE 2018–2019 · ${unitTotals.gwaUnits.toFixed(0)}u GWA · ${unitTotals.nstpUnits.toFixed(0)}u NSTP · v1.0.0`}
           </Text>
         </View>
       </ScrollView>

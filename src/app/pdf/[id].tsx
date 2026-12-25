@@ -2,16 +2,11 @@ import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft } from 'lucide-react-native';
-import { MOCK_PDFS, type PdfDocUi } from '@/data/mockUi';
+import { ArrowLeft, Trash2 } from 'lucide-react-native';
+import { useAcademicStore } from '@/stores/useAcademicStore';
 import { colors } from '@/theme/tokens';
 
-const DOC_TAGS: readonly PdfDocUi['tag'][] = [
-  'Midterms',
-  'Finals',
-  'High-Yield',
-  'Formula Sheet',
-];
+const DOC_TAGS = ['Midterms', 'Finals', 'High-Yield', 'Formula Sheet'] as const;
 
 function cleanPdfTitle(filename: string): string {
   return filename.replace(/\.pdf$/i, '').replace(/_/g, ' ');
@@ -22,23 +17,24 @@ export default function PdfViewerScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
+  const pdfDocuments = useAcademicStore((s) => s.pdfDocuments);
+  const subjects = useAcademicStore((s) => s.subjects);
+  const updatePdfTag = useAcademicStore((s) => s.updatePdfTag);
+  const deletePdf = useAcademicStore((s) => s.deletePdf);
+
+  const numericId = Number(id);
   const doc = useMemo(
-    () => MOCK_PDFS.find((item) => item.id === id) ?? MOCK_PDFS[0],
-    [id]
+    () => pdfDocuments.find((item) => item.id === numericId) ?? null,
+    [pdfDocuments, numericId]
+  );
+
+  const subject = useMemo(
+    () => (doc ? (subjects.find((s) => s.id === doc.subjectId) ?? null) : null),
+    [doc, subjects]
   );
 
   const [page, setPage] = useState(1);
-  const [tag, setTag] = useState<PdfDocUi['tag']>(doc.tag);
-
-  const totalPages = doc.pages;
-
-  const cycleTag = () => {
-    const idx = DOC_TAGS.indexOf(tag);
-    setTag(DOC_TAGS[(idx + 1) % DOC_TAGS.length]);
-  };
-
-  const handlePrev = () => setPage((p) => Math.max(1, p - 1));
-  const handleNext = () => setPage((p) => Math.min(totalPages, p + 1));
+  const totalPages = 1;
 
   const lineWidths = useMemo(() => {
     const seed = page * 13;
@@ -50,6 +46,35 @@ export default function PdfViewerScreen() {
       `${68 + ((seed * 11) % 24)}%`,
     ] as const;
   }, [page]);
+
+  if (!doc) {
+    return (
+      <View style={{ paddingTop: insets.top }} className="flex-1 bg-bg px-6 pt-6">
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={12}
+          className="w-9 h-9 rounded-xl bg-[#13171E] items-center justify-center mb-6"
+        >
+          <ArrowLeft size={18} strokeWidth={1.75} color={colors.textPrimary} />
+        </Pressable>
+        <Text className="font-sans text-sm text-text-muted">Document not found.</Text>
+      </View>
+    );
+  }
+
+  const cycleTag = () => {
+    const idx = DOC_TAGS.indexOf(doc.tag as (typeof DOC_TAGS)[number]);
+    const next = DOC_TAGS[(idx + 1) % DOC_TAGS.length];
+    updatePdfTag(doc.id, next);
+  };
+
+  const handleDelete = async () => {
+    await deletePdf(doc.id);
+    router.back();
+  };
+
+  const handlePrev = () => setPage((p) => Math.max(1, p - 1));
+  const handleNext = () => setPage((p) => Math.min(totalPages, p + 1));
 
   return (
     <View style={{ paddingTop: insets.top }} className="flex-1 bg-bg">
@@ -74,19 +99,32 @@ export default function PdfViewerScreen() {
             </Text>
             <View className="flex-row items-center gap-2 mt-0.5">
               <View
-                style={{ backgroundColor: doc.colorHex }}
+                style={{ backgroundColor: subject?.colorHex ?? colors.accent }}
                 className="w-1.5 h-1.5 rounded-full"
               />
-              <Text className="font-sans text-xs text-text-muted">{doc.subjectCode}</Text>
+              <Text className="font-sans text-xs text-text-muted">
+                {subject?.code ?? 'Course'}
+              </Text>
             </View>
           </View>
         </View>
 
-        <Pressable onPress={cycleTag} hitSlop={10} className="py-1 active:opacity-70">
-          <Text className="font-sans-medium text-xs text-text-muted">
-            {tag === 'Formula Sheet' ? 'Formula' : tag}
-          </Text>
-        </Pressable>
+        <View className="flex-row items-center gap-3">
+          <Pressable onPress={cycleTag} hitSlop={10} className="py-1 active:opacity-70">
+            <Text className="font-sans-medium text-xs text-text-muted">
+              {doc.tag === 'Formula Sheet' ? 'Formula' : doc.tag}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => void handleDelete()}
+            hitSlop={10}
+            accessibilityLabel="Delete PDF"
+            className="p-1 active:opacity-60"
+          >
+            <Trash2 size={16} strokeWidth={1.75} color={colors.textDim} />
+          </Pressable>
+        </View>
       </View>
 
       {/* Calm dark reading canvas */}
@@ -105,10 +143,12 @@ export default function PdfViewerScreen() {
           <View>
             <View className="flex-row items-center gap-2.5 mb-6">
               <View
-                style={{ backgroundColor: doc.colorHex }}
+                style={{ backgroundColor: subject?.colorHex ?? colors.accent }}
                 className="w-1.5 h-1.5 rounded-full opacity-80"
               />
-              <View className="h-2 w-36 rounded-full bg-[#1B212C]" />
+              <Text numberOfLines={1} className="font-mono text-xs text-text-muted">
+                {doc.title}
+              </Text>
             </View>
 
             <View className="gap-3.5">
@@ -122,10 +162,14 @@ export default function PdfViewerScreen() {
             </View>
           </View>
 
-          {/* Soft tonal figure block */}
-          <View className="rounded-xl bg-[#1B212C]/60 p-5 gap-3">
-            <View className="h-2 w-2/3 rounded-full bg-white/[0.08]" />
-            <View className="h-1.5 w-1/2 rounded-full bg-white/[0.05]" />
+          {/* Soft tonal offline vault info block */}
+          <View className="rounded-xl bg-[#1B212C]/60 p-5 gap-2">
+            <Text className="font-sans-medium text-xs text-text-primary">
+              Stored offline in local vault
+            </Text>
+            <Text numberOfLines={2} className="font-mono text-[11px] text-text-dim">
+              {doc.localUri}
+            </Text>
           </View>
 
           <View className="gap-3.5">
@@ -140,7 +184,7 @@ export default function PdfViewerScreen() {
         </View>
       </View>
 
-      {/* Minimal bottom pager: Prev · 1 / 6 · Next */}
+      {/* Minimal bottom pager */}
       <View
         style={{ paddingBottom: Math.max(insets.bottom, 16) }}
         className="px-6 pt-5 flex-row items-center justify-center gap-7"
