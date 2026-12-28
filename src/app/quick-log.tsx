@@ -328,7 +328,7 @@ export default function QuickLogModal() {
 
               {/* Mode-Specific Inputs */}
               {mode === 'score' ? (
-                <Animated.View entering={FadeIn.duration(220)} className="gap-4">
+                <Animated.View entering={FadeIn.duration(120)} className="gap-4">
                   <TextInput
                     value={scoreTitle}
                     onChangeText={setScoreTitle}
@@ -425,7 +425,7 @@ export default function QuickLogModal() {
               ) : null}
 
               {mode === 'exam' ? (
-                <Animated.View entering={FadeIn.duration(220)} className="gap-4">
+                <Animated.View entering={FadeIn.duration(120)} className="gap-4">
                   <TextInput
                     value={examTitle}
                     onChangeText={setExamTitle}
@@ -474,7 +474,7 @@ export default function QuickLogModal() {
               ) : null}
 
               {mode === 'mistake' ? (
-                <Animated.View entering={FadeIn.duration(220)} className="gap-4">
+                <Animated.View entering={FadeIn.duration(120)} className="gap-4">
                   <View style={inputWellStyle} className="rounded-xl p-1 flex-row gap-1">
                     {SOURCE_OPTIONS.map((src) => {
                       const active = mistakeSource === src;

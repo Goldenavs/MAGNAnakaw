@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native';
-import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import {
@@ -22,7 +22,6 @@ import { useTheme } from '@/theme/useTheme';
 
 const SCALE_MIN = 3.0;
 const SCALE_MAX = 5.0;
-const ACCORDION_LAYOUT = LinearTransition.springify().damping(22).stiffness(240);
 
 function toScalePct(grade: number): number {
   const ratio = (grade - SCALE_MIN) / (SCALE_MAX - SCALE_MIN);
@@ -189,7 +188,7 @@ export default function SubjectDetailScreen() {
           }}
           showsVerticalScrollIndicator={false}
         >
-          <Animated.View key={term} entering={FadeIn.duration(220)}>
+          <Animated.View key={term} entering={FadeIn.duration(120)}>
             {/* Standing Instrument Readout */}
             <TactileCard className="p-5">
               <View className="flex-row items-end justify-between">
@@ -314,7 +313,7 @@ export default function SubjectDetailScreen() {
                   const breakdown = pointBudget.categories.find((b) => b.id === cat.id);
 
                   return (
-                    <Animated.View key={cat.id} layout={ACCORDION_LAYOUT}>
+                    <View key={cat.id}>
                       <TactilePressable
                         onPress={() => toggleCategory(cat.id)}
                         scaleTo={0.99}
@@ -368,8 +367,7 @@ export default function SubjectDetailScreen() {
                       </TactilePressable>
 
                       {expanded ? (
-                        <Animated.View
-                          entering={FadeIn.duration(180)}
+                        <View
                           style={{
                             backgroundColor: palette.well,
                             borderTopWidth: 1,
@@ -421,7 +419,7 @@ export default function SubjectDetailScreen() {
                               </View>
                             ))
                           )}
-                        </Animated.View>
+                        </View>
                       ) : null}
 
                       {idx < subjectComponents.length - 1 ? (
@@ -430,7 +428,7 @@ export default function SubjectDetailScreen() {
                           className="mx-5"
                         />
                       ) : null}
-                    </Animated.View>
+                    </View>
                   );
                 })
               )}

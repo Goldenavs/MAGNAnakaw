@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { type Href, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { Plus } from 'lucide-react-native';
 import { ChassisBackground } from '@/components/ui/ChassisBackground';
 import { LedDot } from '@/components/ui/LedDot';
@@ -30,8 +30,6 @@ const VAULT_FILTERS: readonly VaultFilter[] = [
 ];
 
 const IMPORT_TAGS = ['Midterms', 'Finals', 'High-Yield', 'Formula Sheet'] as const;
-
-const FORM_LAYOUT_TRANSITION = LinearTransition.springify().damping(22).stiffness(240);
 
 function matchesVaultFilter(tag: string, filter: VaultFilter): boolean {
   if (filter === 'All') return true;
@@ -182,9 +180,9 @@ export default function ReviewScreen() {
         }
       />
 
-      <Animated.View layout={FORM_LAYOUT_TRANSITION}>
+      <View>
         {importOpen ? (
-          <Animated.View entering={FadeIn.duration(180)} layout={FORM_LAYOUT_TRANSITION}>
+          <Animated.View entering={FadeIn.duration(120)}>
             <TactileCard className="mx-6 mb-4 gap-3.5">
               <ScrollView
                 horizontal
@@ -265,7 +263,7 @@ export default function ReviewScreen() {
         ) : null}
 
         {quizFormOpen ? (
-          <Animated.View entering={FadeIn.duration(180)} layout={FORM_LAYOUT_TRANSITION}>
+          <Animated.View entering={FadeIn.duration(120)}>
             <TactileCard className="mx-6 mb-4 gap-3">
               <ScrollView
                 horizontal
@@ -355,7 +353,7 @@ export default function ReviewScreen() {
         ) : null}
 
         {importNotice ? (
-          <Animated.View entering={FadeIn.duration(180)} layout={FORM_LAYOUT_TRANSITION}>
+          <Animated.View entering={FadeIn.duration(120)}>
             <TactileCard
               noPadding
               className="mx-6 mb-4 px-4 py-3 flex-row items-center justify-between"
@@ -385,14 +383,9 @@ export default function ReviewScreen() {
             onChange={setActiveTab}
           />
         </View>
-      </Animated.View>
+      </View>
 
-      <Animated.View
-        key={activeTab}
-        entering={FadeIn.duration(200)}
-        layout={FORM_LAYOUT_TRANSITION}
-        className="flex-1"
-      >
+      <Animated.View key={activeTab} entering={FadeIn.duration(120)} className="flex-1">
         {activeTab === 'vault' ? (
           <ScrollView
             className="flex-1"

@@ -340,7 +340,7 @@ export default function SettingsScreen() {
                         {isSelected && actionStatus ? (
                           <Animated.Text
                             key={`${actionStatus.key}-${actionStatus.message}`}
-                            entering={FadeIn.duration(200)}
+                            entering={FadeIn.duration(120)}
                             style={{ color: palette.accent }}
                             className="font-sans-medium text-xs"
                           >

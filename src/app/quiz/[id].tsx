@@ -261,7 +261,7 @@ export default function QuizRunnerScreen() {
           }}
           showsVerticalScrollIndicator={false}
         >
-          <Animated.View entering={FadeIn.duration(200)}>
+          <Animated.View entering={FadeIn.duration(120)}>
             <TactileCard noPadding className="rounded-3xl p-7">
               <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
                 Quiz complete
@@ -384,7 +384,7 @@ export default function QuizRunnerScreen() {
             }}
             showsVerticalScrollIndicator={false}
           >
-            <Animated.View key={currentQuestion.id} entering={FadeIn.duration(180)}>
+            <Animated.View key={currentQuestion.id} entering={FadeIn.duration(120)}>
               {/* Calm question text with breathing room */}
               <Text
                 style={{ color: palette.textPrimary }}
@@ -469,7 +469,7 @@ export default function QuizRunnerScreen() {
 
               {/* Quiet explanation */}
               {hasAnswered ? (
-                <Animated.View entering={FadeIn.duration(180)}>
+                <Animated.View entering={FadeIn.duration(120)}>
                   <TactileCard noPadding className="mt-7 px-5 py-4">
                     <Text
                       style={{

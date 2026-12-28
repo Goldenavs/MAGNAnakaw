@@ -4,11 +4,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   FadeIn,
-  LinearTransition,
-  interpolate,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { ArrowLeft, Plus } from 'lucide-react-native';
 import { ChassisBackground } from '@/components/ui/ChassisBackground';
@@ -18,12 +16,7 @@ import type { SrsRating } from '@/domain';
 import { useAcademicStore } from '@/stores/useAcademicStore';
 import { useTheme } from '@/theme/useTheme';
 
-const FLIP_SPRING = {
-  damping: 20,
-  stiffness: 220,
-} as const;
-
-const FORM_LAYOUT_TRANSITION = LinearTransition.springify().damping(22).stiffness(240);
+const FLIP_TIMING = { duration: 220 } as const;
 
 export default function FlashcardsSessionScreen() {
   const insets = useSafeAreaInsets();
@@ -77,26 +70,20 @@ export default function FlashcardsSessionScreen() {
     easy: 0,
   });
 
-  // 3D card flip shared value (0 = question face, 1 = answer face)
-  const flipProgress = useSharedValue(0);
+  // 3D card flip shared value (0deg = question face, 180deg = answer face)
+  const flipDeg = useSharedValue(0);
 
-  const frontFaceStyle = useAnimatedStyle(() => {
-    const rotateY = interpolate(flipProgress.value, [0, 1], [0, 180]);
-    return {
-      opacity: flipProgress.value < 0.5 ? 1 : 0,
-      backfaceVisibility: 'hidden',
-      transform: [{ perspective: 1000 }, { rotateY: `${rotateY}deg` }],
-    };
-  });
+  const frontFaceStyle = useAnimatedStyle(() => ({
+    opacity: flipDeg.value < 90 ? 1 : 0,
+    backfaceVisibility: 'hidden',
+    transform: [{ perspective: 1000 }, { rotateY: `${flipDeg.value}deg` }],
+  }));
 
-  const backFaceStyle = useAnimatedStyle(() => {
-    const rotateY = interpolate(flipProgress.value, [0, 1], [180, 360]);
-    return {
-      opacity: flipProgress.value >= 0.5 ? 1 : 0,
-      backfaceVisibility: 'hidden',
-      transform: [{ perspective: 1000 }, { rotateY: `${rotateY}deg` }],
-    };
-  });
+  const backFaceStyle = useAnimatedStyle(() => ({
+    opacity: flipDeg.value >= 90 ? 1 : 0,
+    backfaceVisibility: 'hidden',
+    transform: [{ perspective: 1000 }, { rotateY: `${flipDeg.value + 180}deg` }],
+  }));
 
   // Add card inline form
   const [addOpen, setAddOpen] = useState(false);
@@ -116,7 +103,7 @@ export default function FlashcardsSessionScreen() {
   const handleToggleFlip = () => {
     const next = !flipped;
     setFlipped(next);
-    flipProgress.set(withSpring(next ? 1 : 0, FLIP_SPRING));
+    flipDeg.set(withTiming(next ? 180 : 0, FLIP_TIMING));
   };
 
   const handleRate = (rating: SrsRating) => {
@@ -125,7 +112,7 @@ export default function FlashcardsSessionScreen() {
     setCounts((prev) => ({ ...prev, [rating]: prev[rating] + 1 }));
     setFlipped(false);
     setHintOpen(false);
-    flipProgress.set(0);
+    flipDeg.set(0);
     setIndex((prev) => prev + 1);
   };
 
@@ -133,7 +120,7 @@ export default function FlashcardsSessionScreen() {
     setIndex(0);
     setFlipped(false);
     setHintOpen(false);
-    flipProgress.set(0);
+    flipDeg.set(0);
     setCounts({ again: 0, hard: 0, good: 0, easy: 0 });
   };
 
@@ -268,7 +255,7 @@ export default function FlashcardsSessionScreen() {
       </View>
 
       {addOpen ? (
-        <Animated.View entering={FadeIn.duration(180)} layout={FORM_LAYOUT_TRANSITION}>
+        <Animated.View entering={FadeIn.duration(120)}>
           <TactileCard className="mx-6 mt-4 gap-3">
             <TextInput
               value={frontInput}
@@ -350,7 +337,7 @@ export default function FlashcardsSessionScreen() {
         </View>
       ) : finished ? (
         <Animated.View
-          entering={FadeIn.duration(200)}
+          entering={FadeIn.duration(120)}
           className="flex-1 px-6 justify-center"
         >
           <TactileCard noPadding className="rounded-3xl p-7">
@@ -440,7 +427,7 @@ export default function FlashcardsSessionScreen() {
             showsVerticalScrollIndicator={false}
           >
             {/* Physical anodized / ceramic index plate with 3D flip */}
-            <Animated.View key={currentCard.id} entering={FadeIn.duration(200)}>
+            <Animated.View key={currentCard.id} entering={FadeIn.duration(120)}>
               <Pressable onPress={handleToggleFlip} className="relative">
                 {/* Front face (Question) */}
                 <Animated.View

@@ -160,7 +160,7 @@ export default function PdfViewerScreen() {
 
       {/* Calm tactile reading canvas */}
       <View className="flex-1 px-6 py-2 justify-center">
-        <Animated.View key={page} entering={FadeIn.duration(180)} className="flex-1">
+        <Animated.View key={page} entering={FadeIn.duration(120)} className="flex-1">
           <TactileCard
             noPadding
             className="flex-1 p-7 justify-between overflow-hidden relative"
