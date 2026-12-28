@@ -1,10 +1,4 @@
-import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import { View } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
 
 const SEGMENT_COUNT = 20;
@@ -14,48 +8,6 @@ export interface VernierMeterProps {
   remaining: number;
   total: number;
   tone?: 'accent' | 'on-track' | 'at-risk';
-}
-
-interface MeterSegmentProps {
-  isLit: boolean;
-  fillColor: string;
-  unlitColor: string;
-}
-
-function MeterSegment({ isLit, fillColor, unlitColor }: MeterSegmentProps) {
-  const progress = useSharedValue(isLit ? 1 : 0);
-
-  useEffect(() => {
-    progress.value = withTiming(isLit ? 1 : 0, { duration: 220 });
-  }, [isLit, progress]);
-
-  const litStyle = useAnimatedStyle(() => ({
-    opacity: progress.value,
-    transform: [{ scaleY: 0.85 + 0.15 * progress.value }],
-  }));
-
-  return (
-    <View
-      style={{
-        flex: 1,
-        height: 8,
-        borderRadius: 2,
-        backgroundColor: unlitColor,
-        overflow: 'hidden',
-      }}
-    >
-      <Animated.View
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            borderRadius: 2,
-            backgroundColor: fillColor,
-          },
-          litStyle,
-        ]}
-      />
-    </View>
-  );
 }
 
 export function VernierMeter({ remaining, total, tone = 'accent' }: VernierMeterProps) {
@@ -86,11 +38,14 @@ export function VernierMeter({ remaining, total, tone = 'accent' }: VernierMeter
       }}
     >
       {SEGMENTS.map((idx) => (
-        <MeterSegment
+        <View
           key={idx}
-          isLit={idx < litCount}
-          fillColor={fillColor}
-          unlitColor={unlitColor}
+          style={{
+            flex: 1,
+            height: 8,
+            borderRadius: 2,
+            backgroundColor: idx < litCount ? fillColor : unlitColor,
+          }}
         />
       ))}
     </View>

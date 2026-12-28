@@ -87,7 +87,7 @@ export default function RootLayout() {
           headerShown: false,
           contentStyle: { backgroundColor: palette.background },
           animation: 'slide_from_right',
-          animationDuration: 260,
+          animationDuration: 200,
           gestureEnabled: true,
           fullScreenGestureEnabled: true,
         }}

@@ -3,15 +3,9 @@ import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '@/theme/useTheme';
-
-const THUMB_SPRING = {
-  damping: 22,
-  stiffness: 280,
-  mass: 0.7,
-} as const;
 
 export interface SegmentOption<T extends string> {
   value: T;
@@ -48,9 +42,9 @@ export function SegmentSwitch<T extends string>({
     const targetX = activeIndex * segmentWidth;
     if (!hasMeasuredRef.current) {
       hasMeasuredRef.current = true;
-      translateX.value = targetX;
+      translateX.set(targetX);
     } else {
-      translateX.value = withSpring(targetX, THUMB_SPRING);
+      translateX.set(withTiming(targetX, { duration: 140 }));
     }
   }, [activeIndex, segmentWidth, translateX]);
 

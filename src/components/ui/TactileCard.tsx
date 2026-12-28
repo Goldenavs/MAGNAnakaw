@@ -6,20 +6,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
 import { useTheme } from '@/theme/useTheme';
-
-const DETENT_SPRING = {
-  damping: 22,
-  stiffness: 320,
-  mass: 0.65,
-} as const;
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export interface TactilePressableProps {
   children: ReactNode;
@@ -43,31 +30,20 @@ export function TactilePressable({
   accessibilityLabel,
   hitSlop,
 }: TactilePressableProps) {
-  const scale = useSharedValue(1);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
   return (
-    <AnimatedPressable
+    <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityLabel={accessibilityLabel}
       hitSlop={hitSlop}
-      onPressIn={() => {
-        if (!disabled) {
-          scale.set(withSpring(scaleTo, DETENT_SPRING));
-        }
-      }}
-      onPressOut={() => {
-        scale.set(withSpring(1, DETENT_SPRING));
-      }}
-      style={[animatedStyle, style]}
+      style={({ pressed }) => [
+        style,
+        pressed && !disabled && { opacity: 0.72, transform: [{ scale: scaleTo }] },
+      ]}
       className={className}
     >
       {children}
-    </AnimatedPressable>
+    </Pressable>
   );
 }
 
@@ -79,7 +55,7 @@ export interface TactileCardProps {
   recessed?: boolean;
   /** Removes default p-4 inner padding for edge-to-edge list rows */
   noPadding?: boolean;
-  /** Makes the card interactive with a subtle physical spring detent */
+  /** Makes the card interactive with instant native press detent */
   onPress?: () => void;
   disabled?: boolean;
   accessibilityLabel?: string;
