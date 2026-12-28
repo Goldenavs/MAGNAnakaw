@@ -3,10 +3,14 @@ import { type Href, useRouter } from 'expo-router';
 import { Settings } from 'lucide-react-native';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ChassisBackground } from '@/components/ui/ChassisBackground';
+import { LedDot } from '@/components/ui/LedDot';
+import { Rule } from '@/components/ui/Rule';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { TactileCard, TactilePressable } from '@/components/ui/TactileCard';
 import { VernierMeter } from '@/components/ui/VernierMeter';
 import { selectGwaSummary, useAcademicStore } from '@/stores/useAcademicStore';
-import { colors } from '@/theme/tokens';
+import { useTheme } from '@/theme/useTheme';
 
 function formatCountdown(dueAt: string, nowMs: number): string {
   const targetMs = Date.parse(dueAt);
@@ -21,6 +25,7 @@ function formatCountdown(dueAt: string, nowMs: number): string {
 
 export default function MissionControlScreen() {
   const router = useRouter();
+  const { palette } = useTheme();
   const [nowMs] = useState(() => Date.now());
   const subjects = useAcademicStore((s) => s.subjects);
   const grades = useAcademicStore((s) => s.grades);
@@ -64,12 +69,12 @@ export default function MissionControlScreen() {
     return `${sign}${gwa.distanceToTarget.toFixed(2)}`;
   }, [gwa.distanceToTarget, settings.targetCumGwa]);
 
-  const distanceToneClass =
+  const statusColor =
     gwa.status === 'on-track'
-      ? 'text-status-on-track'
+      ? palette.onTrack
       : gwa.status === 'buffer'
-        ? 'text-status-buffer'
-        : 'text-status-at-risk';
+        ? palette.bufferZone
+        : palette.atRisk;
 
   const meterTone =
     gwa.status === 'at-risk'
@@ -82,212 +87,261 @@ export default function MissionControlScreen() {
   const safeTotal = Math.max(0.01, gwa.deficitBudget);
 
   return (
-    <SafeAreaView edges={['top']} className="flex-1 bg-bg">
-      <ScreenHeader
-        title="MAGNAnakaw"
-        right={
-          <Pressable
-            onPress={() => router.push('/settings' as Href)}
-            hitSlop={12}
-            accessibilityLabel="Settings"
-            className="p-1 active:opacity-60"
-          >
-            <Settings size={20} strokeWidth={1.75} color={colors.textMuted} />
-          </Pressable>
-        }
-      />
-
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingBottom: 40 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <View className="px-6 gap-7">
-          {/* Serene Hero */}
-          <View className="pt-6 pb-1">
-            <Text
-              style={{ fontVariant: ['tabular-nums'] }}
-              className="font-mono-semibold text-6xl text-text-primary tracking-tight"
+    <ChassisBackground>
+      <SafeAreaView edges={['top']} className="flex-1">
+        <ScreenHeader
+          title="MAGNAnakaw"
+          right={
+            <TactilePressable
+              onPress={() => router.push('/settings' as Href)}
+              hitSlop={12}
+              scaleTo={0.95}
+              accessibilityLabel="Settings"
+              style={{
+                backgroundColor: palette.surface,
+                borderWidth: 1,
+                borderColor: palette.border,
+                borderTopColor: palette.specular,
+              }}
+              className="w-9 h-9 rounded-xl items-center justify-center"
             >
-              {gwa.cumulativeGwa !== null ? gwa.cumulativeGwa.toFixed(2) : '—'}
-            </Text>
+              <Settings size={17} strokeWidth={1.75} color={palette.textMuted} />
+            </TactilePressable>
+          }
+        />
 
-            <View className="flex-row items-center gap-2 mt-2">
-              <Text
-                style={{ fontVariant: ['tabular-nums'] }}
-                className="font-mono-medium text-sm text-text-muted"
-              >
-                {gwa.activeGwa !== null ? gwa.activeGwa.toFixed(2) : '—'}
-              </Text>
-              <Text className="font-sans text-sm text-text-dim">sem</Text>
-              <Text className="font-sans text-sm text-text-dim">·</Text>
-              <Text
-                style={{ fontVariant: ['tabular-nums'] }}
-                className={`font-mono-medium text-sm ${distanceToneClass}`}
-              >
-                {distanceText}
-              </Text>
-              {gwa.distanceToTarget !== null ? (
-                <Text className="font-sans text-sm text-text-dim">
-                  {gwa.distanceToTarget >= 0 ? 'buffer' : 'deficit'}
-                </Text>
-              ) : null}
-            </View>
-
-            <View className="mt-6 gap-2.5">
-              <Text
-                style={{ fontVariant: ['tabular-nums'] }}
-                className="font-mono text-xs text-text-muted"
-              >
-                {`${safeRemaining.toFixed(2)} / ${Math.max(0, gwa.deficitBudget).toFixed(2)} pts left`}
-              </Text>
-              <VernierMeter
-                remaining={safeRemaining}
-                total={safeTotal}
-                tone={meterTone}
-              />
-            </View>
-          </View>
-
-          {/* Up Next */}
-          <View className="gap-3">
-            <View className="flex-row items-center justify-between px-1">
-              <Text className="font-sans-semibold text-[15px] text-text-primary">
-                Up Next
-              </Text>
-              <Pressable
-                onPress={() => router.push('/(tabs)/radar' as Href)}
-                hitSlop={10}
-                className="active:opacity-60"
-              >
-                <Text className="font-sans text-xs text-text-muted">See all</Text>
-              </Pressable>
-            </View>
-
-            <View className="bg-[#13171E] rounded-2xl overflow-hidden">
-              {nextUpEvents.length === 0 ? (
-                <Pressable
-                  onPress={() => router.push('/quick-log?mode=exam' as Href)}
-                  className="px-5 py-6 active:bg-[#1B212C]"
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{ paddingBottom: 40 }}
+          showsVerticalScrollIndicator={false}
+        >
+          <View className="px-6 pt-3 gap-7">
+            {/* Instrument Hero Readout */}
+            <TactileCard className="p-5">
+              <View className="flex-row items-start justify-between">
+                <Text
+                  style={{ color: palette.textPrimary, fontVariant: ['tabular-nums'] }}
+                  className="font-mono-semibold text-6xl tracking-tight"
                 >
-                  <Text className="font-sans text-sm text-text-muted">
-                    No upcoming exams or deadlines
+                  {gwa.cumulativeGwa !== null ? gwa.cumulativeGwa.toFixed(2) : '—'}
+                </Text>
+                <LedDot color={statusColor} size={7} pulse style={{ marginTop: 10 }} />
+              </View>
+
+              <View className="flex-row items-center gap-2 mt-2">
+                <Text
+                  style={{ color: palette.textMuted, fontVariant: ['tabular-nums'] }}
+                  className="font-mono-medium text-sm"
+                >
+                  {gwa.activeGwa !== null ? gwa.activeGwa.toFixed(2) : '—'}
+                </Text>
+                <Text style={{ color: palette.textDim }} className="font-sans text-sm">
+                  sem
+                </Text>
+                <Text style={{ color: palette.textDim }} className="font-sans text-sm">
+                  ·
+                </Text>
+                <Text
+                  style={{ color: statusColor, fontVariant: ['tabular-nums'] }}
+                  className="font-mono-medium text-sm"
+                >
+                  {distanceText}
+                </Text>
+                {gwa.distanceToTarget !== null ? (
+                  <Text style={{ color: palette.textDim }} className="font-sans text-sm">
+                    {gwa.distanceToTarget >= 0 ? 'buffer' : 'deficit'}
                   </Text>
-                  <Text className="font-sans text-xs text-text-dim mt-1">
-                    Tap to log your next exam
+                ) : null}
+              </View>
+
+              <Rule className="my-5" />
+
+              <View className="gap-2.5">
+                <Text
+                  style={{ color: palette.textMuted, fontVariant: ['tabular-nums'] }}
+                  className="font-mono text-xs"
+                >
+                  {`${safeRemaining.toFixed(2)} / ${Math.max(0, gwa.deficitBudget).toFixed(2)} pts left`}
+                </Text>
+                <VernierMeter
+                  remaining={safeRemaining}
+                  total={safeTotal}
+                  tone={meterTone}
+                />
+              </View>
+            </TactileCard>
+
+            {/* Up Next */}
+            <View className="gap-3">
+              <View className="flex-row items-center justify-between px-1">
+                <Text
+                  style={{ color: palette.textPrimary }}
+                  className="font-sans-semibold text-[15px]"
+                >
+                  Up Next
+                </Text>
+                <Pressable
+                  onPress={() => router.push('/(tabs)/radar' as Href)}
+                  hitSlop={10}
+                  className="active:opacity-60"
+                >
+                  <Text
+                    style={{ color: palette.textMuted }}
+                    className="font-sans text-xs"
+                  >
+                    See all
                   </Text>
                 </Pressable>
-              ) : (
-                nextUpEvents.map((ev, index) => {
-                  const subj = subjectById.get(ev.subjectId);
-                  return (
-                    <View key={ev.id}>
-                      <Pressable
-                        onPress={() => {
-                          if (subj) {
-                            router.push(`/subject/${subj.code}` as Href);
-                          }
-                        }}
-                        className="flex-row items-center justify-between px-5 py-4 gap-4 active:bg-[#1B212C]"
-                      >
-                        <View className="flex-row items-center gap-3.5 flex-1">
-                          <View
+              </View>
+
+              <TactileCard noPadding className="overflow-hidden">
+                {nextUpEvents.length === 0 ? (
+                  <TactilePressable
+                    onPress={() => router.push('/quick-log?mode=exam' as Href)}
+                    scaleTo={0.99}
+                    className="px-5 py-6"
+                  >
+                    <Text
+                      style={{ color: palette.textMuted }}
+                      className="font-sans text-sm"
+                    >
+                      No upcoming exams or deadlines
+                    </Text>
+                    <Text
+                      style={{ color: palette.textDim }}
+                      className="font-sans text-xs mt-1"
+                    >
+                      Tap to log your next exam
+                    </Text>
+                  </TactilePressable>
+                ) : (
+                  nextUpEvents.map((ev, index) => {
+                    const subj = subjectById.get(ev.subjectId);
+                    return (
+                      <View key={ev.id}>
+                        <TactilePressable
+                          onPress={() => {
+                            if (subj) {
+                              router.push(`/subject/${subj.code}` as Href);
+                            }
+                          }}
+                          scaleTo={0.99}
+                          className="flex-row items-center justify-between px-5 py-4 gap-4"
+                        >
+                          <View className="flex-row items-center gap-3 flex-1">
+                            <LedDot color={subj?.colorHex ?? palette.accent} size={6} />
+                            <View className="flex-1 gap-0.5">
+                              <Text
+                                numberOfLines={1}
+                                style={{ color: palette.textPrimary }}
+                                className="font-sans-medium text-[15px]"
+                              >
+                                {ev.title}
+                              </Text>
+                              <Text
+                                style={{ color: palette.textMuted }}
+                                className="font-sans text-xs"
+                              >
+                                {subj?.code ?? 'Course'}
+                              </Text>
+                            </View>
+                          </View>
+
+                          <Text
                             style={{
-                              backgroundColor: subj?.colorHex ?? colors.accent,
+                              color: palette.textMuted,
+                              fontVariant: ['tabular-nums'],
                             }}
-                            className="w-1.5 h-1.5 rounded-full"
+                            className="font-mono-medium text-xs"
+                          >
+                            {formatCountdown(ev.dueAt, nowMs)}
+                          </Text>
+                        </TactilePressable>
+                        {index < nextUpEvents.length - 1 ? (
+                          <View
+                            style={{ height: 1, backgroundColor: palette.hairline }}
+                            className="mx-5"
                           />
+                        ) : null}
+                      </View>
+                    );
+                  })
+                )}
+              </TactileCard>
+            </View>
+
+            {/* Subjects */}
+            <View className="gap-3">
+              <Text
+                style={{ color: palette.textPrimary }}
+                className="font-sans-semibold text-[15px] px-1"
+              >
+                Subjects
+              </Text>
+
+              <TactileCard noPadding className="overflow-hidden">
+                {activeSubjects.map((subject, index) => {
+                  const record = gradeBySubjectId.get(subject.id);
+                  const displayGrade =
+                    settings.gradeMode === 'confirmed'
+                      ? record?.isConfirmed
+                        ? record.overallGrade
+                        : null
+                      : (record?.projectedGrade ?? record?.overallGrade ?? null);
+
+                  return (
+                    <View key={subject.id}>
+                      <TactilePressable
+                        onPress={() => router.push(`/subject/${subject.code}` as Href)}
+                        scaleTo={0.99}
+                        className="flex-row items-center justify-between px-5 py-4 gap-4"
+                      >
+                        <View className="flex-row items-center gap-3 flex-1">
+                          <LedDot color={subject.colorHex} size={6} />
                           <View className="flex-1 gap-0.5">
                             <Text
-                              numberOfLines={1}
-                              className="font-sans-medium text-[15px] text-text-primary"
+                              style={{ color: palette.textPrimary }}
+                              className="font-sans-medium text-[15px]"
                             >
-                              {ev.title}
+                              {subject.code}
                             </Text>
-                            <Text className="font-sans text-xs text-text-muted">
-                              {subj?.code ?? 'Course'}
+                            <Text
+                              numberOfLines={1}
+                              style={{ color: palette.textMuted }}
+                              className="font-sans text-xs"
+                            >
+                              {subject.name}
                             </Text>
                           </View>
                         </View>
 
                         <Text
-                          style={{ fontVariant: ['tabular-nums'] }}
-                          className="font-mono-medium text-xs text-text-muted"
+                          style={{
+                            color:
+                              settings.gradeMode === 'projected' && displayGrade !== null
+                                ? palette.accent
+                                : palette.textPrimary,
+                            fontVariant: ['tabular-nums'],
+                          }}
+                          className="font-mono-semibold text-base"
                         >
-                          {formatCountdown(ev.dueAt, nowMs)}
+                          {displayGrade !== null ? displayGrade.toFixed(1) : '—'}
                         </Text>
-                      </Pressable>
-                      {index < nextUpEvents.length - 1 ? (
-                        <View className="h-[1px] bg-white/[0.04] mx-5" />
+                      </TactilePressable>
+                      {index < activeSubjects.length - 1 ? (
+                        <View
+                          style={{ height: 1, backgroundColor: palette.hairline }}
+                          className="mx-5"
+                        />
                       ) : null}
                     </View>
                   );
-                })
-              )}
+                })}
+              </TactileCard>
             </View>
           </View>
-
-          {/* Subjects */}
-          <View className="gap-3">
-            <Text className="font-sans-semibold text-[15px] text-text-primary px-1">
-              Subjects
-            </Text>
-
-            <View className="bg-[#13171E] rounded-2xl overflow-hidden">
-              {activeSubjects.map((subject, index) => {
-                const record = gradeBySubjectId.get(subject.id);
-                const displayGrade =
-                  settings.gradeMode === 'confirmed'
-                    ? record?.isConfirmed
-                      ? record.overallGrade
-                      : null
-                    : (record?.projectedGrade ?? record?.overallGrade ?? null);
-
-                return (
-                  <View key={subject.id}>
-                    <Pressable
-                      onPress={() => router.push(`/subject/${subject.code}` as Href)}
-                      className="flex-row items-center justify-between px-5 py-4 gap-4 active:bg-[#1B212C]"
-                    >
-                      <View className="flex-row items-center gap-3.5 flex-1">
-                        <View
-                          style={{ backgroundColor: subject.colorHex }}
-                          className="w-1.5 h-1.5 rounded-full"
-                        />
-                        <View className="flex-1 gap-0.5">
-                          <Text className="font-sans-medium text-[15px] text-text-primary">
-                            {subject.code}
-                          </Text>
-                          <Text
-                            numberOfLines={1}
-                            className="font-sans text-xs text-text-muted"
-                          >
-                            {subject.name}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <Text
-                        style={{ fontVariant: ['tabular-nums'] }}
-                        className={`font-mono-semibold text-base ${
-                          settings.gradeMode === 'projected' && displayGrade !== null
-                            ? 'text-accent'
-                            : 'text-text-primary'
-                        }`}
-                      >
-                        {displayGrade !== null ? displayGrade.toFixed(1) : '—'}
-                      </Text>
-                    </Pressable>
-                    {index < activeSubjects.length - 1 ? (
-                      <View className="h-[1px] bg-white/[0.04] mx-5" />
-                    ) : null}
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+        </ScrollView>
+      </SafeAreaView>
+    </ChassisBackground>
   );
 }

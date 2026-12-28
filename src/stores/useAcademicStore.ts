@@ -65,6 +65,7 @@ import {
   type ScheduleSlot,
   type Subject,
   type TermKind,
+  type ThemeMode,
   type UpsertGradeInput,
 } from '@/db';
 import {
@@ -171,6 +172,7 @@ export interface AcademicState {
   deleteMistake: (id: number) => void;
 
   // Settings & Backup
+  setThemeMode: (mode: ThemeMode) => void;
   updateTargetGwa: (target: number) => void;
   toggleReminderOffset: (minutes: number) => Promise<void>;
   exportBackup: () => Promise<string>;
@@ -181,6 +183,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   targetCumGwa: 4.6,
   gradeMode: 'projected',
   reminderOffsetsMinutes: [10080, 4320, 1440, 120],
+  themeMode: 'dark',
 };
 
 function readAllStateFromDb() {
@@ -544,6 +547,11 @@ export const useAcademicStore = create<AcademicState>((set, get) => ({
   // ==========================================================================
   // Settings & Backup
   // ==========================================================================
+
+  setThemeMode: (mode) => {
+    const nextSettings = updateAppSettings({ themeMode: mode });
+    set({ settings: nextSettings });
+  },
 
   updateTargetGwa: (target) => {
     const clamped = Math.round(Math.min(5.0, Math.max(1.0, target)) * 100) / 100;

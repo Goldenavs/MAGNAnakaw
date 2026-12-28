@@ -1,28 +1,45 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  FadeIn,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { ArrowLeft, Plus } from 'lucide-react-native';
+import { ChassisBackground } from '@/components/ui/ChassisBackground';
+import { LedDot } from '@/components/ui/LedDot';
+import { TactileCard, TactilePressable } from '@/components/ui/TactileCard';
 import type { SrsRating } from '@/domain';
 import { useAcademicStore } from '@/stores/useAcademicStore';
-import { colors } from '@/theme/tokens';
+import { useTheme } from '@/theme/useTheme';
 
-const SM2_RATINGS: readonly {
-  key: SrsRating;
-  label: string;
-  interval: string;
-  tintColor: string;
-}[] = [
-  { key: 'again', label: 'Again', interval: '1d', tintColor: colors.atRisk },
-  { key: 'hard', label: 'Hard', interval: '1.2×', tintColor: colors.bufferZone },
-  { key: 'good', label: 'Good', interval: 'SM-2', tintColor: colors.onTrack },
-  { key: 'easy', label: 'Easy', interval: '1.3×', tintColor: colors.textPrimary },
-];
+const FLIP_TIMING = { duration: 220 } as const;
 
 export default function FlashcardsSessionScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { subjectCode } = useLocalSearchParams<{ subjectCode: string }>();
+  const { isDark, palette } = useTheme();
+
+  const sm2Ratings = useMemo<
+    readonly {
+      key: SrsRating;
+      label: string;
+      interval: string;
+      tintColor: string;
+    }[]
+  >(
+    () => [
+      { key: 'again', label: 'Again', interval: '1d', tintColor: palette.atRisk },
+      { key: 'hard', label: 'Hard', interval: '1.2×', tintColor: palette.bufferZone },
+      { key: 'good', label: 'Good', interval: 'SM-2', tintColor: palette.onTrack },
+      { key: 'easy', label: 'Easy', interval: '1.3×', tintColor: palette.textPrimary },
+    ],
+    [palette]
+  );
 
   const subjects = useAcademicStore((s) => s.subjects);
   const flashcards = useAcademicStore((s) => s.flashcards);
@@ -53,6 +70,21 @@ export default function FlashcardsSessionScreen() {
     easy: 0,
   });
 
+  // 3D card flip shared value (0deg = question face, 180deg = answer face)
+  const flipDeg = useSharedValue(0);
+
+  const frontFaceStyle = useAnimatedStyle(() => ({
+    opacity: flipDeg.value < 90 ? 1 : 0,
+    backfaceVisibility: 'hidden',
+    transform: [{ perspective: 1000 }, { rotateY: `${flipDeg.value}deg` }],
+  }));
+
+  const backFaceStyle = useAnimatedStyle(() => ({
+    opacity: flipDeg.value >= 90 ? 1 : 0,
+    backfaceVisibility: 'hidden',
+    transform: [{ perspective: 1000 }, { rotateY: `${flipDeg.value + 180}deg` }],
+  }));
+
   // Add card inline form
   const [addOpen, setAddOpen] = useState(false);
   const [frontInput, setFrontInput] = useState('');
@@ -68,12 +100,19 @@ export default function FlashcardsSessionScreen() {
         ? 100
         : Math.round(((index + 1) / cards.length) * 100);
 
+  const handleToggleFlip = () => {
+    const next = !flipped;
+    setFlipped(next);
+    flipDeg.set(withTiming(next ? 180 : 0, FLIP_TIMING));
+  };
+
   const handleRate = (rating: SrsRating) => {
     if (!currentCard) return;
     rateFlashcard(currentCard.id, rating);
     setCounts((prev) => ({ ...prev, [rating]: prev[rating] + 1 }));
     setFlipped(false);
     setHintOpen(false);
+    flipDeg.set(0);
     setIndex((prev) => prev + 1);
   };
 
@@ -81,6 +120,7 @@ export default function FlashcardsSessionScreen() {
     setIndex(0);
     setFlipped(false);
     setHintOpen(false);
+    flipDeg.set(0);
     setCounts({ again: 0, hard: 0, good: 0, easy: 0 });
   };
 
@@ -98,40 +138,85 @@ export default function FlashcardsSessionScreen() {
     setAddOpen(false);
   };
 
+  const hardwareKeyStyle = {
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
+    borderTopColor: palette.specular,
+    ...(isDark
+      ? {}
+      : {
+          shadowColor: '#141619',
+          shadowOpacity: 0.06,
+          shadowRadius: 4,
+          shadowOffset: { width: 0, height: 2 },
+          elevation: 1,
+        }),
+  };
+
+  const indexPlateSurfaceStyle = {
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
+    borderTopColor: palette.specular,
+    shadowColor: isDark ? '#000000' : '#141619',
+    shadowOpacity: isDark ? 0.35 : 0.08,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 3,
+  };
+
+  const inputStyle = {
+    backgroundColor: palette.well,
+    borderWidth: 1,
+    borderColor: palette.border,
+    color: palette.textPrimary,
+  };
+
+  const accentKeycapStyle = {
+    backgroundColor: palette.accent,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.28)',
+  };
+
   if (!subject) {
     return (
-      <View style={{ paddingTop: insets.top }} className="flex-1 bg-bg px-6 pt-8">
-        <Text className="font-sans text-sm text-text-muted">Deck not found.</Text>
-      </View>
+      <ChassisBackground style={{ paddingTop: insets.top }} className="px-6 pt-8">
+        <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
+          Deck not found.
+        </Text>
+      </ChassisBackground>
     );
   }
 
   return (
-    <View style={{ paddingTop: insets.top }} className="flex-1 bg-bg">
+    <ChassisBackground style={{ paddingTop: insets.top }}>
       {/* Quiet top bar */}
       <View className="flex-row items-center justify-between px-6 pt-4 pb-3">
         <View className="flex-row items-center gap-3.5">
-          <Pressable
+          <TactilePressable
             onPress={() => router.back()}
             hitSlop={12}
+            scaleTo={0.96}
             accessibilityLabel="Back"
-            className="w-9 h-9 rounded-xl bg-[#13171E] items-center justify-center active:bg-[#1B212C]"
+            style={hardwareKeyStyle}
+            className="w-9 h-9 rounded-xl items-center justify-center"
           >
-            <ArrowLeft size={18} strokeWidth={1.75} color={colors.textPrimary} />
-          </Pressable>
+            <ArrowLeft size={18} strokeWidth={1.75} color={palette.textPrimary} />
+          </TactilePressable>
           <View className="flex-row items-center gap-2">
-            <View
-              style={{ backgroundColor: subject.colorHex }}
-              className="w-1.5 h-1.5 rounded-full"
-            />
-            <Text className="font-sans-semibold text-[15px] text-text-primary">
+            <LedDot color={subject.colorHex} size={6} />
+            <Text
+              style={{ color: palette.textPrimary }}
+              className="font-sans-semibold text-[15px]"
+            >
               {subject.code}
             </Text>
           </View>
         </View>
 
         <View className="flex-row items-center gap-4">
-          <Text className="font-mono-medium text-sm text-text-muted">
+          <Text style={{ color: palette.textMuted }} className="font-mono-medium text-sm">
             {cards.length === 0
               ? '0 / 0'
               : finished
@@ -144,93 +229,139 @@ export default function FlashcardsSessionScreen() {
             hitSlop={10}
             className="flex-row items-center gap-1 active:opacity-70"
           >
-            <Plus size={15} strokeWidth={2} color={colors.accent} />
-            <Text className="font-sans-medium text-xs text-accent">Add</Text>
+            <Plus size={15} strokeWidth={2} color={palette.accent} />
+            <Text style={{ color: palette.accent }} className="font-sans-medium text-xs">
+              Add
+            </Text>
           </Pressable>
         </View>
       </View>
 
-      {/* Calm smooth progress bar */}
+      {/* Recessed progress bar */}
       <View className="px-6">
-        <View className="h-1 w-full rounded-full bg-[#13171E] overflow-hidden">
+        <View
+          style={{
+            backgroundColor: palette.well,
+            borderWidth: 1,
+            borderColor: palette.border,
+          }}
+          className="h-1.5 w-full rounded-full overflow-hidden"
+        >
           <View
             style={{ width: `${progressPct}%`, backgroundColor: subject.colorHex }}
-            className="h-full rounded-full opacity-85"
+            className="h-full rounded-full opacity-90"
           />
         </View>
       </View>
 
       {addOpen ? (
-        <View className="mx-6 mt-4 p-4 rounded-2xl bg-[#13171E] gap-3">
-          <TextInput
-            value={frontInput}
-            onChangeText={setFrontInput}
-            placeholder="Question (front)"
-            placeholderTextColor={colors.textDim}
-            className="bg-[#1B212C] rounded-xl px-3.5 py-2.5 font-sans text-sm text-text-primary"
-          />
-          <TextInput
-            value={backInput}
-            onChangeText={setBackInput}
-            placeholder="Answer (back)"
-            placeholderTextColor={colors.textDim}
-            className="bg-[#1B212C] rounded-xl px-3.5 py-2.5 font-sans text-sm text-text-primary"
-          />
-          <TextInput
-            value={hintInput}
-            onChangeText={setHintInput}
-            placeholder="Hint (optional)"
-            placeholderTextColor={colors.textDim}
-            className="bg-[#1B212C] rounded-xl px-3.5 py-2.5 font-sans text-xs text-text-primary"
-          />
-          <View className="flex-row items-center justify-end gap-4 pt-1">
-            <Pressable onPress={() => setAddOpen(false)} hitSlop={8}>
-              <Text className="font-sans text-xs text-text-dim">Cancel</Text>
-            </Pressable>
-            <Pressable
-              onPress={handleAddCard}
-              className="px-4 py-2 rounded-xl bg-accent active:opacity-85"
-            >
-              <Text className="font-sans-semibold text-xs text-bg">Save Card</Text>
-            </Pressable>
-          </View>
-        </View>
+        <Animated.View entering={FadeIn.duration(120)}>
+          <TactileCard className="mx-6 mt-4 gap-3">
+            <TextInput
+              value={frontInput}
+              onChangeText={setFrontInput}
+              placeholder="Question (front)"
+              placeholderTextColor={palette.textDim}
+              style={inputStyle}
+              className="rounded-xl px-3.5 py-2.5 font-sans text-sm"
+            />
+            <TextInput
+              value={backInput}
+              onChangeText={setBackInput}
+              placeholder="Answer (back)"
+              placeholderTextColor={palette.textDim}
+              style={inputStyle}
+              className="rounded-xl px-3.5 py-2.5 font-sans text-sm"
+            />
+            <TextInput
+              value={hintInput}
+              onChangeText={setHintInput}
+              placeholder="Hint (optional)"
+              placeholderTextColor={palette.textDim}
+              style={inputStyle}
+              className="rounded-xl px-3.5 py-2.5 font-sans text-xs"
+            />
+            <View className="flex-row items-center justify-end gap-4 pt-1">
+              <Pressable onPress={() => setAddOpen(false)} hitSlop={8}>
+                <Text style={{ color: palette.textDim }} className="font-sans text-xs">
+                  Cancel
+                </Text>
+              </Pressable>
+              <TactilePressable
+                onPress={handleAddCard}
+                scaleTo={0.97}
+                style={accentKeycapStyle}
+                className="px-4 py-2 rounded-xl"
+              >
+                <Text
+                  style={{ color: palette.onAccent }}
+                  className="font-sans-semibold text-xs"
+                >
+                  Save Card
+                </Text>
+              </TactilePressable>
+            </View>
+          </TactileCard>
+        </Animated.View>
       ) : null}
 
       {cards.length === 0 ? (
         <View className="flex-1 px-6 justify-center">
-          <View className="rounded-3xl bg-[#13171E] p-7">
-            <Text className="font-sans-semibold text-lg text-text-primary">
+          <TactileCard noPadding className="rounded-3xl p-7">
+            <Text
+              style={{ color: palette.textPrimary }}
+              className="font-sans-semibold text-lg"
+            >
               No flashcards yet
             </Text>
-            <Text className="font-sans text-sm text-text-muted mt-1.5">
+            <Text
+              style={{ color: palette.textMuted }}
+              className="font-sans text-sm mt-1.5"
+            >
               Add your first card for {subject.code} to start SM-2 spaced repetition.
             </Text>
-            <Pressable
+            <TactilePressable
               onPress={() => setAddOpen(true)}
-              className="mt-6 py-3.5 rounded-xl bg-accent items-center justify-center active:opacity-85"
+              scaleTo={0.98}
+              style={accentKeycapStyle}
+              className="mt-6 py-3.5 rounded-xl items-center justify-center"
             >
-              <Text className="font-sans-semibold text-sm text-bg">Add Flashcard</Text>
-            </Pressable>
-          </View>
+              <Text
+                style={{ color: palette.onAccent }}
+                className="font-sans-semibold text-sm"
+              >
+                Add Flashcard
+              </Text>
+            </TactilePressable>
+          </TactileCard>
         </View>
       ) : finished ? (
-        <View className="flex-1 px-6 justify-center">
-          <View className="rounded-3xl bg-[#13171E] p-7">
-            <Text className="font-sans-bold text-2xl text-text-primary">
+        <Animated.View
+          entering={FadeIn.duration(120)}
+          className="flex-1 px-6 justify-center"
+        >
+          <TactileCard noPadding className="rounded-3xl p-7">
+            <Text
+              style={{ color: palette.textPrimary }}
+              className="font-sans-bold text-2xl"
+            >
               Session complete
             </Text>
-            <Text className="font-sans text-sm text-text-muted mt-1">
+            <Text style={{ color: palette.textMuted }} className="font-sans text-sm mt-1">
               {subject.name} ·{' '}
-              <Text className="font-mono text-xs text-text-muted">{cards.length}</Text>{' '}
+              <Text style={{ color: palette.textMuted }} className="font-mono text-xs">
+                {cards.length}
+              </Text>{' '}
               cards
             </Text>
 
             <View className="flex-row gap-2.5 mt-7">
-              {SM2_RATINGS.map((r) => (
-                <View
+              {sm2Ratings.map((r) => (
+                <TactileCard
                   key={r.key}
-                  className="flex-1 rounded-xl bg-[#1B212C] py-3.5 items-center"
+                  recessed
+                  noPadding
+                  className="flex-1 rounded-xl py-3.5 items-center"
                 >
                   <Text
                     style={{ color: r.tintColor }}
@@ -238,31 +369,51 @@ export default function FlashcardsSessionScreen() {
                   >
                     {counts[r.key]}
                   </Text>
-                  <Text className="font-sans text-xs text-text-muted mt-1">
+                  <Text
+                    style={{ color: palette.textMuted }}
+                    className="font-sans text-xs mt-1"
+                  >
                     {r.label}
                   </Text>
-                </View>
+                </TactileCard>
               ))}
             </View>
 
             <View className="flex-row gap-3 mt-7">
-              <Pressable
+              <TactilePressable
                 onPress={handleRestart}
-                className="flex-1 items-center justify-center py-3.5 rounded-xl bg-[#1B212C] active:opacity-80"
+                scaleTo={0.97}
+                style={{
+                  backgroundColor: palette.elevated,
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                  borderTopColor: palette.specular,
+                }}
+                className="flex-1 items-center justify-center py-3.5 rounded-xl"
               >
-                <Text className="font-sans-medium text-sm text-text-primary">
+                <Text
+                  style={{ color: palette.textPrimary }}
+                  className="font-sans-medium text-sm"
+                >
                   Restart
                 </Text>
-              </Pressable>
-              <Pressable
+              </TactilePressable>
+              <TactilePressable
                 onPress={() => router.back()}
-                className="flex-1 items-center justify-center py-3.5 rounded-xl bg-accent active:opacity-85"
+                scaleTo={0.97}
+                style={accentKeycapStyle}
+                className="flex-1 items-center justify-center py-3.5 rounded-xl"
               >
-                <Text className="font-sans-semibold text-sm text-bg">Done</Text>
-              </Pressable>
+                <Text
+                  style={{ color: palette.onAccent }}
+                  className="font-sans-semibold text-sm"
+                >
+                  Done
+                </Text>
+              </TactilePressable>
             </View>
-          </View>
-        </View>
+          </TactileCard>
+        </Animated.View>
       ) : currentCard ? (
         <View className="flex-1">
           <ScrollView
@@ -275,63 +426,133 @@ export default function FlashcardsSessionScreen() {
             }}
             showsVerticalScrollIndicator={false}
           >
-            {/* Floating soft rounded-3xl card */}
-            <Pressable
-              onPress={() => setFlipped((prev) => !prev)}
-              className="min-h-[340px] rounded-3xl bg-[#13171E] p-7 justify-between active:bg-[#1B212C]"
-            >
-              <Text className="font-sans text-xs text-text-dim">
-                {flipped ? 'Answer' : 'Question'}
-              </Text>
-
-              <View className="py-6">
-                <Text
-                  className={`${
-                    flipped
-                      ? 'font-sans text-[18px] leading-7 text-text-primary'
-                      : 'font-sans-semibold text-[22px] leading-8 text-text-primary'
-                  }`}
+            {/* Physical anodized / ceramic index plate with 3D flip */}
+            <Animated.View key={currentCard.id} entering={FadeIn.duration(120)}>
+              <Pressable onPress={handleToggleFlip} className="relative">
+                {/* Front face (Question) */}
+                <Animated.View
+                  pointerEvents={flipped ? 'none' : 'auto'}
+                  style={[indexPlateSurfaceStyle, frontFaceStyle]}
+                  className="min-h-[340px] rounded-3xl p-7 justify-between"
                 >
-                  {flipped ? currentCard.back : currentCard.front}
-                </Text>
-
-                {hintOpen && !flipped && currentCard.hint ? (
-                  <Text className="font-sans text-sm text-text-muted leading-6 mt-5">
-                    {currentCard.hint}
-                  </Text>
-                ) : null}
-              </View>
-
-              <View className="flex-row items-center justify-between">
-                <Text className="font-sans text-xs text-text-dim">
-                  {flipped ? 'Tap to flip back' : 'Tap to reveal'}
-                </Text>
-
-                {!flipped && currentCard.hint ? (
-                  <Pressable
-                    onPress={() => setHintOpen((prev) => !prev)}
-                    hitSlop={12}
-                    className="py-1"
-                  >
-                    <Text className="font-sans-medium text-xs text-text-muted">
-                      {hintOpen ? 'Hide hint' : 'Hint'}
+                  <View className="flex-row items-center justify-between">
+                    <Text
+                      style={{ color: palette.textDim }}
+                      className="font-sans text-xs"
+                    >
+                      Question
                     </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            </Pressable>
+                    <LedDot color={subject.colorHex} size={5} />
+                  </View>
+
+                  <View className="py-6">
+                    <Text
+                      style={{ color: palette.textPrimary }}
+                      className="font-sans-semibold text-[22px] leading-8"
+                    >
+                      {currentCard.front}
+                    </Text>
+
+                    {hintOpen && currentCard.hint ? (
+                      <Text
+                        style={{ color: palette.textMuted }}
+                        className="font-sans text-sm leading-6 mt-5"
+                      >
+                        {currentCard.hint}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  <View className="flex-row items-center justify-between">
+                    <Text
+                      style={{ color: palette.textDim }}
+                      className="font-sans text-xs"
+                    >
+                      Tap to reveal
+                    </Text>
+
+                    {currentCard.hint ? (
+                      <Pressable
+                        onPress={() => setHintOpen((prev) => !prev)}
+                        hitSlop={12}
+                        className="py-1"
+                      >
+                        <Text
+                          style={{ color: palette.textMuted }}
+                          className="font-sans-medium text-xs"
+                        >
+                          {hintOpen ? 'Hide hint' : 'Hint'}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </Animated.View>
+
+                {/* Back face (Answer) */}
+                <Animated.View
+                  pointerEvents={flipped ? 'auto' : 'none'}
+                  style={[StyleSheet.absoluteFill, indexPlateSurfaceStyle, backFaceStyle]}
+                  className="min-h-[340px] rounded-3xl p-7 justify-between"
+                >
+                  <View className="flex-row items-center justify-between">
+                    <Text
+                      style={{ color: palette.textDim }}
+                      className="font-sans text-xs"
+                    >
+                      Answer
+                    </Text>
+                    <LedDot color={palette.accent} size={5} />
+                  </View>
+
+                  <View className="py-6">
+                    <Text
+                      style={{ color: palette.textPrimary }}
+                      className="font-sans text-[18px] leading-7"
+                    >
+                      {currentCard.back}
+                    </Text>
+                  </View>
+
+                  <View className="flex-row items-center justify-between">
+                    <Text
+                      style={{ color: palette.textDim }}
+                      className="font-sans text-xs"
+                    >
+                      Tap to flip back
+                    </Text>
+                  </View>
+                </Animated.View>
+              </Pressable>
+            </Animated.View>
           </ScrollView>
 
-          {/* Clean 4-button bottom row */}
+          {/* 4 tactile SM-2 keycaps */}
           <View
             style={{ paddingBottom: Math.max(insets.bottom, 16) }}
             className="px-6 pt-2 flex-row gap-2.5"
           >
-            {SM2_RATINGS.map((rating) => (
-              <Pressable
+            {sm2Ratings.map((rating) => (
+              <TactilePressable
                 key={rating.key}
                 onPress={() => handleRate(rating.key)}
-                className="flex-1 rounded-xl bg-[#13171E] py-3.5 items-center justify-center active:bg-[#1B212C]"
+                scaleTo={0.96}
+                style={{
+                  backgroundColor: palette.surface,
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                  borderTopColor: palette.specular,
+                  borderBottomWidth: 2,
+                  ...(isDark
+                    ? {}
+                    : {
+                        shadowColor: '#141619',
+                        shadowOpacity: 0.07,
+                        shadowRadius: 5,
+                        shadowOffset: { width: 0, height: 2 },
+                        elevation: 2,
+                      }),
+                }}
+                className="flex-1 rounded-xl py-3.5 items-center justify-center"
               >
                 <Text
                   style={{ color: rating.tintColor }}
@@ -339,14 +560,17 @@ export default function FlashcardsSessionScreen() {
                 >
                   {rating.label}
                 </Text>
-                <Text className="font-mono text-[11px] text-text-dim mt-1">
+                <Text
+                  style={{ color: palette.textDim }}
+                  className="font-mono text-[11px] mt-1"
+                >
                   {rating.interval}
                 </Text>
-              </Pressable>
+              </TactilePressable>
             ))}
           </View>
         </View>
       ) : null}
-    </View>
+    </ChassisBackground>
   );
 }

@@ -1,14 +1,18 @@
 import { View } from 'react-native';
+import { useTheme } from '@/theme/useTheme';
 
-interface RuleProps {
+export interface RuleProps {
   strong?: boolean;
   className?: string;
 }
 
 export function Rule({ strong = false, className = '' }: RuleProps) {
+  const { palette } = useTheme();
+
   return (
     <View
-      className={`h-[1px] w-full ${strong ? 'bg-border' : 'bg-hairline'} ${className}`}
+      style={{ backgroundColor: strong ? palette.border : palette.hairline }}
+      className={`h-[1px] w-full ${className}`}
     />
   );
 }

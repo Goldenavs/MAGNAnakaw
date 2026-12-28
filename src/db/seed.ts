@@ -16,6 +16,7 @@ export const DEFAULT_APP_SETTINGS = {
   targetCumGwa: 4.6,
   gradeMode: 'projected' as const,
   reminderOffsetsJson: '[10080,4320,1440,120]',
+  themeMode: 'dark' as const,
 };
 
 const TERMS: readonly TermKind[] = ['midterm', 'final'];
@@ -127,12 +128,14 @@ export function seedDatabase(db: SQLiteDatabase): void {
         id,
         target_cum_gwa,
         grade_mode,
-        reminder_offsets_json
-      ) VALUES (1, ?, ?, ?)`,
+        reminder_offsets_json,
+        theme_mode
+      ) VALUES (1, ?, ?, ?, ?)`,
       [
         DEFAULT_APP_SETTINGS.targetCumGwa,
         DEFAULT_APP_SETTINGS.gradeMode,
         DEFAULT_APP_SETTINGS.reminderOffsetsJson,
+        DEFAULT_APP_SETTINGS.themeMode,
       ]
     );
   });

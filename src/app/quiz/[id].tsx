@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { ArrowLeft, Check, X } from 'lucide-react-native';
+import { ChassisBackground } from '@/components/ui/ChassisBackground';
+import { LedDot } from '@/components/ui/LedDot';
+import { TactileCard, TactilePressable } from '@/components/ui/TactileCard';
 import { useAcademicStore } from '@/stores/useAcademicStore';
-import { colors } from '@/theme/tokens';
+import { useTheme } from '@/theme/useTheme';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
 
@@ -40,6 +44,7 @@ export default function QuizRunnerScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { isDark, palette } = useTheme();
 
   const quizzes = useAcademicStore((s) => s.quizzes);
   const quizQuestions = useAcademicStore((s) => s.quizQuestions);
@@ -127,55 +132,81 @@ export default function QuizRunnerScreen() {
     setResults([]);
   };
 
+  const hardwareKeyStyle = {
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
+    borderTopColor: palette.specular,
+    ...(isDark
+      ? {}
+      : {
+          shadowColor: '#141619',
+          shadowOpacity: 0.06,
+          shadowRadius: 4,
+          shadowOffset: { width: 0, height: 2 },
+          elevation: 1,
+        }),
+  };
+
+  const accentKeycapStyle = {
+    backgroundColor: palette.accent,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.28)',
+  };
+
   if (!quiz) {
     return (
-      <View style={{ paddingTop: insets.top }} className="flex-1 bg-bg px-6 pt-6">
-        <Pressable
+      <ChassisBackground style={{ paddingTop: insets.top }} className="px-6 pt-6">
+        <TactilePressable
           onPress={() => router.back()}
           hitSlop={12}
-          className="w-9 h-9 rounded-xl bg-[#13171E] items-center justify-center mb-6"
+          scaleTo={0.96}
+          style={hardwareKeyStyle}
+          className="w-9 h-9 rounded-xl items-center justify-center mb-6"
         >
-          <ArrowLeft size={18} strokeWidth={1.75} color={colors.textPrimary} />
-        </Pressable>
-        <Text className="font-sans text-sm text-text-muted">Quiz not found.</Text>
-      </View>
+          <ArrowLeft size={18} strokeWidth={1.75} color={palette.textPrimary} />
+        </TactilePressable>
+        <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
+          Quiz not found.
+        </Text>
+      </ChassisBackground>
     );
   }
 
   return (
-    <View style={{ paddingTop: insets.top }} className="flex-1 bg-bg">
+    <ChassisBackground style={{ paddingTop: insets.top }}>
       {/* Quiet top bar */}
       <View className="flex-row items-center justify-between px-6 pt-4 pb-3 gap-3">
         <View className="flex-row items-center gap-3.5 flex-1">
-          <Pressable
+          <TactilePressable
             onPress={() => router.back()}
             hitSlop={12}
+            scaleTo={0.96}
             accessibilityLabel="Back"
-            className="w-9 h-9 rounded-xl bg-[#13171E] items-center justify-center active:bg-[#1B212C]"
+            style={hardwareKeyStyle}
+            className="w-9 h-9 rounded-xl items-center justify-center"
           >
-            <ArrowLeft size={18} strokeWidth={1.75} color={colors.textPrimary} />
-          </Pressable>
+            <ArrowLeft size={18} strokeWidth={1.75} color={palette.textPrimary} />
+          </TactilePressable>
 
           <View className="flex-1">
             <Text
               numberOfLines={1}
-              className="font-sans-semibold text-[15px] text-text-primary"
+              style={{ color: palette.textPrimary }}
+              className="font-sans-semibold text-[15px]"
             >
               {quiz.title}
             </Text>
             <View className="flex-row items-center gap-2 mt-0.5">
-              <View
-                style={{ backgroundColor: subject?.colorHex ?? colors.accent }}
-                className="w-1.5 h-1.5 rounded-full"
-              />
-              <Text className="font-sans text-xs text-text-muted">
+              <LedDot color={subject?.colorHex ?? palette.accent} size={5} />
+              <Text style={{ color: palette.textMuted }} className="font-sans text-xs">
                 {subject?.code ?? 'Course'}
               </Text>
             </View>
           </View>
         </View>
 
-        <Text className="font-mono-medium text-sm text-text-muted">
+        <Text style={{ color: palette.textMuted }} className="font-mono-medium text-sm">
           {questions.length === 0
             ? '0 / 0'
             : finished
@@ -184,29 +215,42 @@ export default function QuizRunnerScreen() {
         </Text>
       </View>
 
-      {/* Calm smooth progress bar */}
+      {/* Recessed progress bar */}
       <View className="px-6">
-        <View className="h-1 w-full rounded-full bg-[#13171E] overflow-hidden">
+        <View
+          style={{
+            backgroundColor: palette.well,
+            borderWidth: 1,
+            borderColor: palette.border,
+          }}
+          className="h-1.5 w-full rounded-full overflow-hidden"
+        >
           <View
             style={{
               width: `${progressPct}%`,
-              backgroundColor: subject?.colorHex ?? colors.accent,
+              backgroundColor: subject?.colorHex ?? palette.accent,
             }}
-            className="h-full rounded-full opacity-85"
+            className="h-full rounded-full opacity-90"
           />
         </View>
       </View>
 
       {questions.length === 0 ? (
         <View className="flex-1 px-6 justify-center">
-          <View className="rounded-3xl bg-[#13171E] p-7">
-            <Text className="font-sans-semibold text-lg text-text-primary">
+          <TactileCard noPadding className="rounded-3xl p-7">
+            <Text
+              style={{ color: palette.textPrimary }}
+              className="font-sans-semibold text-lg"
+            >
               No questions in this quiz
             </Text>
-            <Text className="font-sans text-sm text-text-muted mt-1.5">
+            <Text
+              style={{ color: palette.textMuted }}
+              className="font-sans text-sm mt-1.5"
+            >
               Create a new quiz with questions from the Review tab.
             </Text>
-          </View>
+          </TactileCard>
         </View>
       ) : finished ? (
         <ScrollView
@@ -217,75 +261,117 @@ export default function QuizRunnerScreen() {
           }}
           showsVerticalScrollIndicator={false}
         >
-          <View className="rounded-3xl bg-[#13171E] p-7">
-            <Text className="font-sans text-sm text-text-muted">Quiz complete</Text>
-            <Text
-              style={{
-                color:
-                  finalScorePct >= 80
-                    ? colors.onTrack
-                    : finalScorePct >= 60
-                      ? colors.bufferZone
-                      : colors.atRisk,
-              }}
-              className="font-mono-semibold text-5xl mt-2"
-            >
-              {`${finalScorePct}%`}
-            </Text>
-            <Text className="font-sans text-sm text-text-muted mt-1">
-              <Text className="font-mono text-sm text-text-primary">{correctCount}</Text>{' '}
-              of{' '}
-              <Text className="font-mono text-sm text-text-primary">
-                {questions.length}
-              </Text>{' '}
-              correct
-              {attempts.length > 0 ? ` · ${attempts.length} attempts` : ''}
-            </Text>
+          <Animated.View entering={FadeIn.duration(120)}>
+            <TactileCard noPadding className="rounded-3xl p-7">
+              <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
+                Quiz complete
+              </Text>
+              <Text
+                style={{
+                  color:
+                    finalScorePct >= 80
+                      ? palette.onTrack
+                      : finalScorePct >= 60
+                        ? palette.bufferZone
+                        : palette.atRisk,
+                }}
+                className="font-mono-semibold text-5xl mt-2"
+              >
+                {`${finalScorePct}%`}
+              </Text>
+              <Text
+                style={{ color: palette.textMuted }}
+                className="font-sans text-sm mt-1"
+              >
+                <Text
+                  style={{ color: palette.textPrimary }}
+                  className="font-mono text-sm"
+                >
+                  {correctCount}
+                </Text>{' '}
+                of{' '}
+                <Text
+                  style={{ color: palette.textPrimary }}
+                  className="font-mono text-sm"
+                >
+                  {questions.length}
+                </Text>{' '}
+                correct
+                {attempts.length > 0 ? ` · ${attempts.length} attempts` : ''}
+              </Text>
 
-            <View className="mt-7 rounded-2xl bg-[#1B212C]/50 overflow-hidden">
-              {questions.map((q, qIdx) => {
-                const passed = results[qIdx];
-                return (
-                  <View
-                    key={q.id}
-                    className={`flex-row items-center justify-between px-4 py-3 ${
-                      qIdx > 0 ? 'border-t border-white/[0.04]' : ''
-                    }`}
-                  >
-                    <Text className="font-sans text-sm text-text-muted">
-                      Question{' '}
-                      <Text className="font-mono text-xs text-text-muted">
-                        {qIdx + 1}
-                      </Text>
-                    </Text>
-                    <Text
+              <TactileCard recessed noPadding className="mt-7 overflow-hidden">
+                {questions.map((q, qIdx) => {
+                  const passed = results[qIdx];
+                  return (
+                    <View
+                      key={q.id}
                       style={{
-                        color: passed ? colors.onTrack : colors.atRisk,
+                        borderTopWidth: qIdx > 0 ? 1 : 0,
+                        borderTopColor: palette.hairline,
                       }}
-                      className="font-sans-medium text-sm"
+                      className="flex-row items-center justify-between px-4 py-3"
                     >
-                      {passed ? 'Correct' : 'Missed'}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
+                      <Text
+                        style={{ color: palette.textMuted }}
+                        className="font-sans text-sm"
+                      >
+                        Question{' '}
+                        <Text
+                          style={{ color: palette.textMuted }}
+                          className="font-mono text-xs"
+                        >
+                          {qIdx + 1}
+                        </Text>
+                      </Text>
+                      <Text
+                        style={{
+                          color: passed ? palette.onTrack : palette.atRisk,
+                        }}
+                        className="font-sans-medium text-sm"
+                      >
+                        {passed ? 'Correct' : 'Missed'}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </TactileCard>
 
-            <View className="flex-row gap-3 mt-7">
-              <Pressable
-                onPress={handleRetry}
-                className="flex-1 items-center justify-center py-3.5 rounded-xl bg-[#1B212C] active:opacity-80"
-              >
-                <Text className="font-sans-medium text-sm text-text-primary">Retry</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => router.back()}
-                className="flex-1 items-center justify-center py-3.5 rounded-xl bg-accent active:opacity-85"
-              >
-                <Text className="font-sans-semibold text-sm text-bg">Done</Text>
-              </Pressable>
-            </View>
-          </View>
+              <View className="flex-row gap-3 mt-7">
+                <TactilePressable
+                  onPress={handleRetry}
+                  scaleTo={0.97}
+                  style={{
+                    backgroundColor: palette.elevated,
+                    borderWidth: 1,
+                    borderColor: palette.border,
+                    borderTopColor: palette.specular,
+                  }}
+                  className="flex-1 items-center justify-center py-3.5 rounded-xl"
+                >
+                  <Text
+                    style={{ color: palette.textPrimary }}
+                    className="font-sans-medium text-sm"
+                  >
+                    Retry
+                  </Text>
+                </TactilePressable>
+                <TactilePressable
+                  onPress={() => router.back()}
+                  scaleTo={0.97}
+                  style={accentKeycapStyle}
+                  className="flex-1 items-center justify-center py-3.5 rounded-xl"
+                >
+                  <Text
+                    style={{ color: palette.onAccent }}
+                    className="font-sans-semibold text-sm"
+                  >
+                    Done
+                  </Text>
+                </TactilePressable>
+              </View>
+            </TactileCard>
+          </Animated.View>
         </ScrollView>
       ) : currentQuestion ? (
         <View className="flex-1">
@@ -298,103 +384,148 @@ export default function QuizRunnerScreen() {
             }}
             showsVerticalScrollIndicator={false}
           >
-            {/* Calm question text with breathing room */}
-            <Text className="font-sans-semibold text-[20px] leading-8 text-text-primary mb-7">
-              {currentQuestion.prompt}
-            </Text>
+            <Animated.View key={currentQuestion.id} entering={FadeIn.duration(120)}>
+              {/* Calm question text with breathing room */}
+              <Text
+                style={{ color: palette.textPrimary }}
+                className="font-sans-semibold text-[20px] leading-8 mb-7"
+              >
+                {currentQuestion.prompt}
+              </Text>
 
-            {/* Spacious #13171E rounded-2xl option rows */}
-            <View className="gap-3">
-              {currentQuestion.options.map((opt, optIdx) => {
-                const isSelected = selectedIndex === optIdx;
-                const isOptionCorrect = optIdx === currentQuestion.correctIndex;
+              {/* Tactile hardware option blocks */}
+              <View className="gap-3">
+                {currentQuestion.options.map((opt, optIdx) => {
+                  const isSelected = selectedIndex === optIdx;
+                  const isOptionCorrect = optIdx === currentQuestion.correctIndex;
 
-                let bgColor = '#13171E';
-                let letterColor: string = colors.textDim;
+                  let letterColor: string = palette.textDim;
+                  let answeredBg: string | null = null;
+                  let answeredBorder: string | null = null;
 
-                if (hasAnswered) {
-                  if (isOptionCorrect) {
-                    bgColor = 'rgba(34, 197, 94, 0.14)';
-                    letterColor = colors.onTrack;
-                  } else if (isSelected) {
-                    bgColor = 'rgba(239, 68, 68, 0.14)';
-                    letterColor = colors.atRisk;
+                  if (hasAnswered) {
+                    if (isOptionCorrect) {
+                      answeredBg = isDark
+                        ? 'rgba(34, 197, 94, 0.14)'
+                        : 'rgba(22, 163, 74, 0.12)';
+                      answeredBorder = palette.onTrack;
+                      letterColor = palette.onTrack;
+                    } else if (isSelected) {
+                      answeredBg = isDark
+                        ? 'rgba(239, 68, 68, 0.14)'
+                        : 'rgba(220, 38, 38, 0.10)';
+                      answeredBorder = palette.atRisk;
+                      letterColor = palette.atRisk;
+                    }
                   }
-                }
 
-                return (
-                  <Pressable
-                    key={`${currentQuestion.id}-${optIdx}`}
-                    onPress={() => handleSelectOption(optIdx)}
-                    disabled={hasAnswered}
-                    style={{ backgroundColor: bgColor }}
-                    className="rounded-2xl px-5 py-4 flex-row items-center gap-4 active:opacity-85"
-                  >
-                    <Text
-                      style={{ color: letterColor }}
-                      className="font-mono-medium text-xs w-4"
+                  return (
+                    <TactilePressable
+                      key={`${currentQuestion.id}-${optIdx}`}
+                      onPress={() => handleSelectOption(optIdx)}
+                      disabled={hasAnswered}
+                      scaleTo={0.985}
+                      style={{
+                        backgroundColor: answeredBg ?? palette.surface,
+                        borderWidth: 1,
+                        borderColor: answeredBorder ?? palette.border,
+                        borderTopColor: answeredBorder ?? palette.specular,
+                        ...(isDark || answeredBg
+                          ? {}
+                          : {
+                              shadowColor: '#141619',
+                              shadowOpacity: 0.06,
+                              shadowRadius: 6,
+                              shadowOffset: { width: 0, height: 2 },
+                              elevation: 1,
+                            }),
+                      }}
+                      className="rounded-2xl px-5 py-4 flex-row items-center gap-4"
                     >
-                      {OPTION_LETTERS[optIdx] ?? String(optIdx + 1)}
-                    </Text>
+                      <Text
+                        style={{ color: letterColor }}
+                        className="font-mono-medium text-xs w-4"
+                      >
+                        {OPTION_LETTERS[optIdx] ?? String(optIdx + 1)}
+                      </Text>
 
-                    <Text className="flex-1 font-sans text-[15px] leading-6 text-text-primary">
-                      {opt}
-                    </Text>
+                      <Text
+                        style={{ color: palette.textPrimary }}
+                        className="flex-1 font-sans text-[15px] leading-6"
+                      >
+                        {opt}
+                      </Text>
 
-                    {hasAnswered && isOptionCorrect ? (
-                      <Check size={16} strokeWidth={2} color={colors.onTrack} />
-                    ) : null}
-                    {hasAnswered && isSelected && !isOptionCorrect ? (
-                      <X size={16} strokeWidth={2} color={colors.atRisk} />
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* Quiet explanation */}
-            {hasAnswered ? (
-              <View className="mt-7 rounded-2xl bg-[#13171E] px-5 py-4">
-                <Text
-                  style={{
-                    color: isCorrect ? colors.onTrack : colors.atRisk,
-                  }}
-                  className="font-sans-semibold text-sm mb-1"
-                >
-                  {isCorrect ? 'Correct' : 'Incorrect'}
-                </Text>
-                {currentQuestion.explanation ? (
-                  <Text className="font-sans text-sm leading-6 text-text-muted">
-                    {currentQuestion.explanation}
-                  </Text>
-                ) : null}
+                      {hasAnswered && isOptionCorrect ? (
+                        <Check size={16} strokeWidth={2} color={palette.onTrack} />
+                      ) : null}
+                      {hasAnswered && isSelected && !isOptionCorrect ? (
+                        <X size={16} strokeWidth={2} color={palette.atRisk} />
+                      ) : null}
+                    </TactilePressable>
+                  );
+                })}
               </View>
-            ) : null}
+
+              {/* Quiet explanation */}
+              {hasAnswered ? (
+                <Animated.View entering={FadeIn.duration(120)}>
+                  <TactileCard noPadding className="mt-7 px-5 py-4">
+                    <Text
+                      style={{
+                        color: isCorrect ? palette.onTrack : palette.atRisk,
+                      }}
+                      className="font-sans-semibold text-sm mb-1"
+                    >
+                      {isCorrect ? 'Correct' : 'Incorrect'}
+                    </Text>
+                    {currentQuestion.explanation ? (
+                      <Text
+                        style={{ color: palette.textMuted }}
+                        className="font-sans text-sm leading-6"
+                      >
+                        {currentQuestion.explanation}
+                      </Text>
+                    ) : null}
+                  </TactileCard>
+                </Animated.View>
+              ) : null}
+            </Animated.View>
           </ScrollView>
 
-          {/* Clean rounded-xl #FF6B00 Next button */}
+          {/* Physical Signal Orange Next / Finish keycap */}
           <View
             style={{ paddingBottom: Math.max(insets.bottom, 16) }}
             className="px-6 pt-3"
           >
-            <Pressable
+            <TactilePressable
               onPress={handleNext}
               disabled={!hasAnswered}
-              className={`w-full py-4 rounded-xl items-center justify-center ${
-                hasAnswered ? 'bg-accent active:opacity-85' : 'bg-[#13171E] opacity-50'
-              }`}
+              scaleTo={0.98}
+              style={
+                hasAnswered
+                  ? accentKeycapStyle
+                  : {
+                      backgroundColor: palette.well,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      opacity: 0.65,
+                    }
+              }
+              className="w-full py-4 rounded-xl items-center justify-center"
             >
               <Text
-                className={`font-sans-semibold text-[15px] ${
-                  hasAnswered ? 'text-bg' : 'text-text-dim'
-                }`}
+                style={{
+                  color: hasAnswered ? palette.onAccent : palette.textDim,
+                }}
+                className="font-sans-semibold text-[15px]"
               >
                 {index + 1 >= questions.length ? 'Finish' : 'Next'}
               </Text>
-            </Pressable>
+            </TactilePressable>
           </View>
         </View>
       ) : null}
-    </View>
+    </ChassisBackground>
   );
 }

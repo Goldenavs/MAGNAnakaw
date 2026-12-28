@@ -5,6 +5,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Syne_700Bold, Syne_800ExtraBold } from '@expo-google-fonts/syne';
 import {
   BricolageGrotesque_400Regular,
@@ -20,7 +21,7 @@ import {
 } from '@expo-google-fonts/ibm-plex-mono';
 import { configureNotifications } from '@/services';
 import { useAcademicStore } from '@/stores/useAcademicStore';
-import { colors } from '@/theme/tokens';
+import { useTheme } from '@/theme/useTheme';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -38,6 +39,7 @@ export default function RootLayout() {
     IBMPlexMono_700Bold,
   });
   const [bootReady, setBootReady] = useState(false);
+  const { isDark, palette } = useTheme();
 
   useEffect(() => {
     let active = true;
@@ -78,13 +80,16 @@ export default function RootLayout() {
   }
 
   return (
-    <>
-      <StatusBar style="light" />
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: palette.background }}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: colors.background },
-          animation: 'fade_from_bottom',
+          contentStyle: { backgroundColor: palette.background },
+          animation: 'slide_from_right',
+          animationDuration: 200,
+          gestureEnabled: true,
+          fullScreenGestureEnabled: true,
         }}
       >
         <Stack.Screen name="(tabs)" />
@@ -93,6 +98,7 @@ export default function RootLayout() {
           options={{
             presentation: 'modal',
             animation: 'slide_from_bottom',
+            gestureEnabled: true,
           }}
         />
         <Stack.Screen name="subject/[code]" />
@@ -101,6 +107,6 @@ export default function RootLayout() {
         <Stack.Screen name="quiz/[id]" />
         <Stack.Screen name="settings" />
       </Stack>
-    </>
+    </GestureHandlerRootView>
   );
 }

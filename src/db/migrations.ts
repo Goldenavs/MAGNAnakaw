@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 const MIGRATION_V1_SQL = `
   CREATE TABLE IF NOT EXISTS subjects (
@@ -128,7 +128,8 @@ const MIGRATION_V1_SQL = `
     id INTEGER PRIMARY KEY CHECK (id = 1),
     target_cum_gwa REAL NOT NULL DEFAULT 4.60,
     grade_mode TEXT NOT NULL DEFAULT 'projected' CHECK (grade_mode IN ('confirmed', 'projected')),
-    reminder_offsets_json TEXT NOT NULL DEFAULT '[10080,4320,1440,120]'
+    reminder_offsets_json TEXT NOT NULL DEFAULT '[10080,4320,1440,120]',
+    theme_mode TEXT NOT NULL DEFAULT 'dark' CHECK (theme_mode IN ('dark', 'light'))
   );
 
   CREATE INDEX IF NOT EXISTS idx_grades_subject_id ON grades(subject_id);
@@ -160,7 +161,19 @@ export function runMigrations(db: SQLiteDatabase): void {
   db.withTransactionSync(() => {
     if (currentVersion < 1) {
       db.execSync(MIGRATION_V1_SQL);
-      db.execSync('PRAGMA user_version = 1;');
+      db.execSync('PRAGMA user_version = 2;');
+      return;
+    }
+
+    if (currentVersion < 2) {
+      const columns = db.getAllSync<{ name: string }>('PRAGMA table_info(app_settings)');
+      const hasThemeMode = columns.some((c) => c.name === 'theme_mode');
+      if (!hasThemeMode) {
+        db.execSync(
+          "ALTER TABLE app_settings ADD COLUMN theme_mode TEXT NOT NULL DEFAULT 'dark';"
+        );
+      }
+      db.execSync('PRAGMA user_version = 2;');
     }
   });
 }

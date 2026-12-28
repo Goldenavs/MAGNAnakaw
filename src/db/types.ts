@@ -4,6 +4,7 @@ export type { SemesterCode };
 
 export type TermKind = 'midterm' | 'final';
 export type GradeMode = 'confirmed' | 'projected';
+export type ThemeMode = 'dark' | 'light';
 export type AcademicEventType = 'exam' | 'quiz' | 'milestone' | 'submission';
 export type EffortLevel = 'light' | 'medium' | 'heavy';
 
@@ -132,6 +133,7 @@ export interface AppSettings {
   targetCumGwa: number;
   gradeMode: GradeMode;
   reminderOffsetsMinutes: number[];
+  themeMode: ThemeMode;
 }
 
 // ============================================================================
