@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native';
+import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
 import {
@@ -11,10 +12,11 @@ import {
   Unlock,
 } from 'lucide-react-native';
 import type { Subject } from '@/db';
+import { ChassisBackground } from '@/components/ui/ChassisBackground';
 import { LedDot } from '@/components/ui/LedDot';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SegmentSwitch } from '@/components/ui/SegmentSwitch';
-import { TactileCard } from '@/components/ui/TactileCard';
+import { TactileCard, TactilePressable } from '@/components/ui/TactileCard';
 import {
   selectGwaSummary,
   selectPathToTarget,
@@ -24,6 +26,8 @@ import {
 import { useTheme } from '@/theme/useTheme';
 
 type GradesTab = 'term' | 'solver' | 'baseline';
+
+const ACCORDION_LAYOUT = LinearTransition.springify().damping(22).stiffness(240);
 
 const TAB_OPTIONS = [
   { value: 'term', label: 'Term' },
@@ -257,16 +261,16 @@ export default function GradesScreen() {
   };
 
   const headerModeToggle = (
-    <Pressable
+    <TactilePressable
       onPress={() => setGradeMode(mode === 'confirmed' ? 'projected' : 'confirmed')}
-      accessibilityRole="button"
+      scaleTo={0.96}
       style={{
         backgroundColor: palette.surface,
         borderWidth: 1,
         borderColor: palette.border,
         borderTopColor: palette.specular,
       }}
-      className="flex-row items-center gap-2 px-3 py-1.5 rounded-xl active:opacity-75"
+      className="flex-row items-center gap-2 px-3 py-1.5 rounded-xl"
     >
       <LedDot
         color={mode === 'projected' ? palette.accent : palette.textDim}
@@ -279,679 +283,715 @@ export default function GradesScreen() {
       >
         {mode === 'projected' ? 'Projected' : 'Confirmed'}
       </Text>
-    </Pressable>
+    </TactilePressable>
   );
 
   return (
-    <SafeAreaView
-      edges={['top']}
-      style={{ backgroundColor: palette.background }}
-      className="flex-1"
-    >
-      <ScreenHeader title="Grades" right={headerModeToggle} />
+    <ChassisBackground>
+      <SafeAreaView edges={['top']} className="flex-1">
+        <ScreenHeader title="Grades" right={headerModeToggle} />
 
-      <View className="px-6 pt-1 pb-5">
-        <SegmentSwitch options={TAB_OPTIONS} value={activeTab} onChange={setActiveTab} />
-      </View>
+        <View className="px-6 pt-1 pb-5">
+          <SegmentSwitch
+            options={TAB_OPTIONS}
+            value={activeTab}
+            onChange={setActiveTab}
+          />
+        </View>
 
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {activeTab === 'term' ? (
-          <View className="gap-6">
-            {/* Quiet GWA summary line */}
-            <View className="flex-row items-baseline justify-between px-1">
-              <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
-                <Text
-                  style={{
-                    color: mode === 'projected' ? palette.accent : palette.textPrimary,
-                    fontVariant: ['tabular-nums'],
-                  }}
-                  className="font-mono-semibold text-base"
-                >
-                  {gwaSummary.activeGwa !== null ? gwaSummary.activeGwa.toFixed(2) : '—'}
-                </Text>{' '}
-                sem{'  ·  '}
-                <Text
-                  style={{ color: palette.textPrimary, fontVariant: ['tabular-nums'] }}
-                  className="font-mono-semibold text-base"
-                >
-                  {gwaSummary.cumulativeGwa !== null
-                    ? gwaSummary.cumulativeGwa.toFixed(2)
-                    : '—'}
-                </Text>{' '}
-                cum
-              </Text>
-
-              <Text
-                style={{ color: palette.textDim, fontVariant: ['tabular-nums'] }}
-                className="font-mono text-xs"
-              >
-                {`${gwaSummary.activeUnits.toFixed(0)}u`}
-              </Text>
-            </View>
-
-            {/* Tactile subject list */}
-            <TactileCard noPadding className="overflow-hidden">
-              {activeSubjects.map((s, idx) => {
-                const record = gradeBySubjectId.get(s.id);
-                const displayGrade =
-                  mode === 'confirmed'
-                    ? record?.isConfirmed
-                      ? record.overallGrade
-                      : null
-                    : (record?.projectedGrade ?? record?.overallGrade ?? null);
-                const isEditing = editingSubjectId === s.id;
-
-                return (
-                  <View key={s.id}>
-                    <View className="flex-row items-center justify-between px-5 py-4">
-                      <Pressable
-                        onPress={() => router.push(`/subject/${s.code}` as Href)}
-                        className="flex-row items-start gap-3 flex-1 pr-4 active:opacity-70"
-                      >
-                        <LedDot color={s.colorHex} size={6} style={{ marginTop: 4 }} />
-                        <View className="flex-1">
-                          <Text
-                            style={{ color: palette.textPrimary }}
-                            className="font-sans-semibold text-[15px]"
-                          >
-                            {s.code}
-                          </Text>
-                          <Text
-                            numberOfLines={1}
-                            style={{ color: palette.textMuted }}
-                            className="font-sans text-xs mt-0.5"
-                          >
-                            {s.name}
-                          </Text>
-                          <Text
-                            style={{
-                              color: palette.textDim,
-                              fontVariant: ['tabular-nums'],
-                            }}
-                            className="font-mono text-xs mt-1"
-                          >
-                            Mid{' '}
-                            {record?.midtermGrade !== null &&
-                            record?.midtermGrade !== undefined
-                              ? record.midtermGrade.toFixed(1)
-                              : '—'}{' '}
-                            · Fin{' '}
-                            {record?.finalTermGrade !== null &&
-                            record?.finalTermGrade !== undefined
-                              ? record.finalTermGrade.toFixed(1)
-                              : '—'}
-                          </Text>
-                        </View>
-                      </Pressable>
-
-                      <Pressable
-                        onPress={() =>
-                          setEditingSubjectId((prev) => (prev === s.id ? null : s.id))
-                        }
-                        hitSlop={10}
-                        accessibilityLabel={`Edit grade for ${s.code}`}
-                        style={wellStyle}
-                        className="px-3 py-1.5 rounded-xl active:opacity-75"
-                      >
-                        <Text
-                          style={{
-                            color:
-                              mode === 'projected' && displayGrade !== null
-                                ? palette.accent
-                                : palette.textPrimary,
-                            fontVariant: ['tabular-nums'],
-                          }}
-                          className="font-mono-semibold text-lg"
-                        >
-                          {displayGrade !== null ? displayGrade.toFixed(1) : '—'}
-                        </Text>
-                      </Pressable>
-                    </View>
-
-                    {isEditing ? (
-                      <View
-                        style={{
-                          backgroundColor: palette.well,
-                          borderTopWidth: 1,
-                          borderTopColor: palette.hairline,
-                        }}
-                        className="px-5 py-3.5 gap-3"
-                      >
-                        {(
-                          [
-                            {
-                              key: 'midtermGrade',
-                              label: 'Midterm',
-                              val: record?.midtermGrade ?? null,
-                            },
-                            {
-                              key: 'finalTermGrade',
-                              label: 'Final',
-                              val: record?.finalTermGrade ?? null,
-                            },
-                            {
-                              key:
-                                mode === 'confirmed' ? 'overallGrade' : 'projectedGrade',
-                              label: mode === 'confirmed' ? 'Confirmed' : 'Projected',
-                              val:
-                                mode === 'confirmed'
-                                  ? (record?.overallGrade ?? null)
-                                  : (record?.projectedGrade ?? null),
-                            },
-                          ] as const
-                        ).map((row) => (
-                          <View
-                            key={row.key}
-                            className="flex-row items-center justify-between"
-                          >
-                            <Text
-                              style={{ color: palette.textMuted }}
-                              className="font-sans text-xs"
-                            >
-                              {row.label}
-                            </Text>
-                            <View className="flex-row items-center gap-1.5">
-                              <Pressable
-                                onPress={() => handleStepTermField(s, row.key, -0.1)}
-                                style={keycapStyle}
-                                className="w-8 h-8 rounded-lg items-center justify-center active:opacity-70"
-                              >
-                                <Minus
-                                  size={13}
-                                  strokeWidth={2}
-                                  color={palette.textPrimary}
-                                />
-                              </Pressable>
-                              <Text
-                                style={{
-                                  color: palette.textPrimary,
-                                  fontVariant: ['tabular-nums'],
-                                }}
-                                className="w-10 text-center font-mono-medium text-sm"
-                              >
-                                {row.val !== null ? row.val.toFixed(1) : '—'}
-                              </Text>
-                              <Pressable
-                                onPress={() => handleStepTermField(s, row.key, 0.1)}
-                                style={keycapStyle}
-                                className="w-8 h-8 rounded-lg items-center justify-center active:opacity-70"
-                              >
-                                <Plus
-                                  size={13}
-                                  strokeWidth={2}
-                                  color={palette.textPrimary}
-                                />
-                              </Pressable>
-                            </View>
-                          </View>
-                        ))}
-                      </View>
-                    ) : null}
-
-                    {idx < activeSubjects.length - 1 ? (
-                      <View
-                        style={{ height: 1, backgroundColor: palette.hairline }}
-                        className="mx-5"
-                      />
-                    ) : null}
-                  </View>
-                );
-              })}
-            </TactileCard>
-          </View>
-        ) : null}
-
-        {activeTab === 'solver' ? (
-          <View className="gap-6">
-            {/* Focal summary block */}
-            <TactileCard className="p-5">
-              <View className="flex-row items-center justify-between">
-                <Text
-                  style={{ color: palette.textMuted }}
-                  className="font-sans-medium text-sm"
-                >
-                  Required for{' '}
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {activeTab === 'term' ? (
+            <Animated.View entering={FadeIn.duration(220)} className="gap-6">
+              {/* Quiet GWA summary line */}
+              <View className="flex-row items-baseline justify-between px-1">
+                <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
+                  <Text
+                    style={{
+                      color: mode === 'projected' ? palette.accent : palette.textPrimary,
+                      fontVariant: ['tabular-nums'],
+                    }}
+                    className="font-mono-semibold text-base"
+                  >
+                    {gwaSummary.activeGwa !== null
+                      ? gwaSummary.activeGwa.toFixed(2)
+                      : '—'}
+                  </Text>{' '}
+                  sem{'  ·  '}
                   <Text
                     style={{ color: palette.textPrimary, fontVariant: ['tabular-nums'] }}
-                    className="font-mono-semibold"
+                    className="font-mono-semibold text-base"
                   >
-                    {settings.targetCumGwa.toFixed(2)}
-                  </Text>
-                </Text>
-
-                <Pressable
-                  onPress={handleResetSolver}
-                  className="py-0.5 px-1 active:opacity-60"
-                >
-                  <Text
-                    style={{ color: palette.textDim }}
-                    className="font-sans-medium text-xs"
-                  >
-                    Reset
-                  </Text>
-                </Pressable>
-              </View>
-
-              <View className="flex-row items-baseline gap-3 mt-2.5">
-                <Text
-                  style={{
-                    color: solverResult.isImpossible
-                      ? palette.atRisk
-                      : palette.textPrimary,
-                    fontVariant: ['tabular-nums'],
-                  }}
-                  className="font-mono-semibold text-4xl"
-                >
-                  {solverResult.requiredGrade === null
-                    ? (solverResult.projectedCumGwa?.toFixed(2) ?? '—')
-                    : solverResult.requiredGrade > 5.0
-                      ? '> 5.00'
-                      : solverResult.requiredGrade <= 1.0
-                        ? '≤ 1.00'
-                        : solverResult.requiredGrade.toFixed(2)}
-                </Text>
-
-                <Text style={{ color: palette.textMuted }} className="font-sans text-xs">
-                  {solverResult.requiredGrade === null
-                    ? 'simulated cum'
-                    : `in ${solverResult.unlockedUnits.toFixed(0)}u unlocked`}
-                </Text>
-              </View>
-
-              {solverResult.isImpossible ? (
-                <View
-                  style={{
-                    backgroundColor: isDark
-                      ? 'rgba(239,68,68,0.12)'
-                      : 'rgba(220,38,38,0.08)',
-                    borderWidth: 1,
-                    borderColor: isDark ? 'rgba(239,68,68,0.28)' : 'rgba(220,38,38,0.22)',
-                  }}
-                  className="mt-4 rounded-xl px-4 py-3"
-                >
-                  <Text
-                    style={{ color: palette.atRisk }}
-                    className="font-sans-medium text-xs"
-                  >
-                    Above 5.00 ceiling — raise a locked grade or unlock a subject
-                  </Text>
-                </View>
-              ) : (
-                <Text
-                  style={{ color: palette.textDim }}
-                  className="font-sans text-xs mt-3"
-                >
-                  <Text
-                    style={{ color: palette.textMuted, fontVariant: ['tabular-nums'] }}
-                    className="font-mono-medium"
-                  >
-                    {gwaSummary.requiredSemGwa.toFixed(2)}
-                  </Text>{' '}
-                  sem needed · Simulated{' '}
-                  <Text
-                    style={{ color: palette.textMuted, fontVariant: ['tabular-nums'] }}
-                    className="font-mono-medium"
-                  >
-                    {solverResult.projectedCumGwa !== null
-                      ? solverResult.projectedCumGwa.toFixed(2)
+                    {gwaSummary.cumulativeGwa !== null
+                      ? gwaSummary.cumulativeGwa.toFixed(2)
                       : '—'}
                   </Text>{' '}
                   cum
                 </Text>
-              )}
-            </TactileCard>
 
-            {/* 6 spacious solver rows */}
-            <TactileCard noPadding className="overflow-hidden">
-              {activeSubjects.map((s, idx) => {
-                const isLocked = Boolean(locks[s.code]);
-                const record = gradeBySubjectId.get(s.id);
-                const gradeValue =
-                  solverGrades[s.code] ??
-                  record?.projectedGrade ??
-                  record?.overallGrade ??
-                  4.7;
-                const targetForSubject = isLocked
-                  ? gradeValue
-                  : (solverResult.requiredGrade ?? gradeValue);
-                const midtermBaseline = record?.midtermGrade ?? gradeValue;
-                const postMidterm = selectPostMidtermFinal(
-                  midtermBaseline,
-                  targetForSubject,
-                  s.midtermWeight,
-                  s.finalWeight
-                );
+                <Text
+                  style={{ color: palette.textDim, fontVariant: ['tabular-nums'] }}
+                  className="font-mono text-xs"
+                >
+                  {`${gwaSummary.activeUnits.toFixed(0)}u`}
+                </Text>
+              </View>
 
-                return (
-                  <View key={s.id}>
-                    <View className="flex-row items-center justify-between px-5 py-4">
-                      <View className="flex-row items-center gap-3 flex-1 pr-3">
-                        <Pressable
-                          onPress={() => handleToggleLock(s.code)}
-                          accessibilityLabel={
-                            isLocked ? `Unlock ${s.code}` : `Lock ${s.code}`
-                          }
-                          style={isLocked ? lockedKeycapStyle : keycapStyle}
-                          className="w-9 h-9 rounded-xl items-center justify-center active:opacity-75"
+              {/* Tactile subject list */}
+              <TactileCard noPadding className="overflow-hidden">
+                {activeSubjects.map((s, idx) => {
+                  const record = gradeBySubjectId.get(s.id);
+                  const displayGrade =
+                    mode === 'confirmed'
+                      ? record?.isConfirmed
+                        ? record.overallGrade
+                        : null
+                      : (record?.projectedGrade ?? record?.overallGrade ?? null);
+                  const isEditing = editingSubjectId === s.id;
+
+                  return (
+                    <Animated.View key={s.id} layout={ACCORDION_LAYOUT}>
+                      <View className="flex-row items-center justify-between px-5 py-4">
+                        <TactilePressable
+                          onPress={() => router.push(`/subject/${s.code}` as Href)}
+                          scaleTo={0.99}
+                          className="flex-row items-start gap-3 flex-1 pr-4"
                         >
-                          {isLocked ? (
-                            <Lock size={15} strokeWidth={2} color={palette.accent} />
-                          ) : (
-                            <Unlock
-                              size={15}
-                              strokeWidth={1.75}
-                              color={palette.textDim}
-                            />
-                          )}
-                        </Pressable>
-
-                        <View className="flex-1">
-                          <View className="flex-row items-center gap-1.5">
-                            <LedDot color={s.colorHex} size={5} />
+                          <LedDot color={s.colorHex} size={6} style={{ marginTop: 4 }} />
+                          <View className="flex-1">
                             <Text
                               style={{ color: palette.textPrimary }}
                               className="font-sans-semibold text-[15px]"
                             >
                               {s.code}
                             </Text>
+                            <Text
+                              numberOfLines={1}
+                              style={{ color: palette.textMuted }}
+                              className="font-sans text-xs mt-0.5"
+                            >
+                              {s.name}
+                            </Text>
+                            <Text
+                              style={{
+                                color: palette.textDim,
+                                fontVariant: ['tabular-nums'],
+                              }}
+                              className="font-mono text-xs mt-1"
+                            >
+                              Mid{' '}
+                              {record?.midtermGrade !== null &&
+                              record?.midtermGrade !== undefined
+                                ? record.midtermGrade.toFixed(1)
+                                : '—'}{' '}
+                              · Fin{' '}
+                              {record?.finalTermGrade !== null &&
+                              record?.finalTermGrade !== undefined
+                                ? record.finalTermGrade.toFixed(1)
+                                : '—'}
+                            </Text>
                           </View>
+                        </TactilePressable>
+
+                        <TactilePressable
+                          onPress={() =>
+                            setEditingSubjectId((prev) => (prev === s.id ? null : s.id))
+                          }
+                          hitSlop={10}
+                          scaleTo={0.95}
+                          accessibilityLabel={`Edit grade for ${s.code}`}
+                          style={wellStyle}
+                          className="px-3 py-1.5 rounded-xl"
+                        >
                           <Text
                             style={{
-                              color: postMidterm.isImpossible
-                                ? palette.atRisk
-                                : palette.textDim,
+                              color:
+                                mode === 'projected' && displayGrade !== null
+                                  ? palette.accent
+                                  : palette.textPrimary,
+                              fontVariant: ['tabular-nums'],
                             }}
-                            className="font-sans text-xs mt-0.5"
+                            className="font-mono-semibold text-lg"
                           >
-                            Need{' '}
-                            <Text
-                              style={{ fontVariant: ['tabular-nums'] }}
-                              className="font-mono-medium"
-                            >
-                              {Math.max(1.0, postMidterm.requiredFinalGrade).toFixed(2)}
-                            </Text>{' '}
-                            final
+                            {displayGrade !== null ? displayGrade.toFixed(1) : '—'}
                           </Text>
+                        </TactilePressable>
+                      </View>
+
+                      {isEditing ? (
+                        <Animated.View
+                          entering={FadeIn.duration(180)}
+                          style={{
+                            backgroundColor: palette.well,
+                            borderTopWidth: 1,
+                            borderTopColor: palette.hairline,
+                          }}
+                          className="px-5 py-3.5 gap-3"
+                        >
+                          {(
+                            [
+                              {
+                                key: 'midtermGrade',
+                                label: 'Midterm',
+                                val: record?.midtermGrade ?? null,
+                              },
+                              {
+                                key: 'finalTermGrade',
+                                label: 'Final',
+                                val: record?.finalTermGrade ?? null,
+                              },
+                              {
+                                key:
+                                  mode === 'confirmed'
+                                    ? 'overallGrade'
+                                    : 'projectedGrade',
+                                label: mode === 'confirmed' ? 'Confirmed' : 'Projected',
+                                val:
+                                  mode === 'confirmed'
+                                    ? (record?.overallGrade ?? null)
+                                    : (record?.projectedGrade ?? null),
+                              },
+                            ] as const
+                          ).map((row) => (
+                            <View
+                              key={row.key}
+                              className="flex-row items-center justify-between"
+                            >
+                              <Text
+                                style={{ color: palette.textMuted }}
+                                className="font-sans text-xs"
+                              >
+                                {row.label}
+                              </Text>
+                              <View className="flex-row items-center gap-1.5">
+                                <TactilePressable
+                                  onPress={() => handleStepTermField(s, row.key, -0.1)}
+                                  scaleTo={0.92}
+                                  style={keycapStyle}
+                                  className="w-8 h-8 rounded-lg items-center justify-center"
+                                >
+                                  <Minus
+                                    size={13}
+                                    strokeWidth={2}
+                                    color={palette.textPrimary}
+                                  />
+                                </TactilePressable>
+                                <Text
+                                  style={{
+                                    color: palette.textPrimary,
+                                    fontVariant: ['tabular-nums'],
+                                  }}
+                                  className="w-10 text-center font-mono-medium text-sm"
+                                >
+                                  {row.val !== null ? row.val.toFixed(1) : '—'}
+                                </Text>
+                                <TactilePressable
+                                  onPress={() => handleStepTermField(s, row.key, 0.1)}
+                                  scaleTo={0.92}
+                                  style={keycapStyle}
+                                  className="w-8 h-8 rounded-lg items-center justify-center"
+                                >
+                                  <Plus
+                                    size={13}
+                                    strokeWidth={2}
+                                    color={palette.textPrimary}
+                                  />
+                                </TactilePressable>
+                              </View>
+                            </View>
+                          ))}
+                        </Animated.View>
+                      ) : null}
+
+                      {idx < activeSubjects.length - 1 ? (
+                        <View
+                          style={{ height: 1, backgroundColor: palette.hairline }}
+                          className="mx-5"
+                        />
+                      ) : null}
+                    </Animated.View>
+                  );
+                })}
+              </TactileCard>
+            </Animated.View>
+          ) : null}
+
+          {activeTab === 'solver' ? (
+            <Animated.View entering={FadeIn.duration(220)} className="gap-6">
+              {/* Focal summary block */}
+              <TactileCard className="p-5">
+                <View className="flex-row items-center justify-between">
+                  <Text
+                    style={{ color: palette.textMuted }}
+                    className="font-sans-medium text-sm"
+                  >
+                    Required for{' '}
+                    <Text
+                      style={{
+                        color: palette.textPrimary,
+                        fontVariant: ['tabular-nums'],
+                      }}
+                      className="font-mono-semibold"
+                    >
+                      {settings.targetCumGwa.toFixed(2)}
+                    </Text>
+                  </Text>
+
+                  <Pressable
+                    onPress={handleResetSolver}
+                    className="py-0.5 px-1 active:opacity-60"
+                  >
+                    <Text
+                      style={{ color: palette.textDim }}
+                      className="font-sans-medium text-xs"
+                    >
+                      Reset
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <View className="flex-row items-baseline gap-3 mt-2.5">
+                  <Text
+                    style={{
+                      color: solverResult.isImpossible
+                        ? palette.atRisk
+                        : palette.textPrimary,
+                      fontVariant: ['tabular-nums'],
+                    }}
+                    className="font-mono-semibold text-4xl"
+                  >
+                    {solverResult.requiredGrade === null
+                      ? (solverResult.projectedCumGwa?.toFixed(2) ?? '—')
+                      : solverResult.requiredGrade > 5.0
+                        ? '> 5.00'
+                        : solverResult.requiredGrade <= 1.0
+                          ? '≤ 1.00'
+                          : solverResult.requiredGrade.toFixed(2)}
+                  </Text>
+
+                  <Text
+                    style={{ color: palette.textMuted }}
+                    className="font-sans text-xs"
+                  >
+                    {solverResult.requiredGrade === null
+                      ? 'simulated cum'
+                      : `in ${solverResult.unlockedUnits.toFixed(0)}u unlocked`}
+                  </Text>
+                </View>
+
+                {solverResult.isImpossible ? (
+                  <View
+                    style={{
+                      backgroundColor: isDark
+                        ? 'rgba(239,68,68,0.12)'
+                        : 'rgba(220,38,38,0.08)',
+                      borderWidth: 1,
+                      borderColor: isDark
+                        ? 'rgba(239,68,68,0.28)'
+                        : 'rgba(220,38,38,0.22)',
+                    }}
+                    className="mt-4 rounded-xl px-4 py-3"
+                  >
+                    <Text
+                      style={{ color: palette.atRisk }}
+                      className="font-sans-medium text-xs"
+                    >
+                      Above 5.00 ceiling — raise a locked grade or unlock a subject
+                    </Text>
+                  </View>
+                ) : (
+                  <Text
+                    style={{ color: palette.textDim }}
+                    className="font-sans text-xs mt-3"
+                  >
+                    <Text
+                      style={{ color: palette.textMuted, fontVariant: ['tabular-nums'] }}
+                      className="font-mono-medium"
+                    >
+                      {gwaSummary.requiredSemGwa.toFixed(2)}
+                    </Text>{' '}
+                    sem needed · Simulated{' '}
+                    <Text
+                      style={{ color: palette.textMuted, fontVariant: ['tabular-nums'] }}
+                      className="font-mono-medium"
+                    >
+                      {solverResult.projectedCumGwa !== null
+                        ? solverResult.projectedCumGwa.toFixed(2)
+                        : '—'}
+                    </Text>{' '}
+                    cum
+                  </Text>
+                )}
+              </TactileCard>
+
+              {/* 6 spacious solver rows */}
+              <TactileCard noPadding className="overflow-hidden">
+                {activeSubjects.map((s, idx) => {
+                  const isLocked = Boolean(locks[s.code]);
+                  const record = gradeBySubjectId.get(s.id);
+                  const gradeValue =
+                    solverGrades[s.code] ??
+                    record?.projectedGrade ??
+                    record?.overallGrade ??
+                    4.7;
+                  const targetForSubject = isLocked
+                    ? gradeValue
+                    : (solverResult.requiredGrade ?? gradeValue);
+                  const midtermBaseline = record?.midtermGrade ?? gradeValue;
+                  const postMidterm = selectPostMidtermFinal(
+                    midtermBaseline,
+                    targetForSubject,
+                    s.midtermWeight,
+                    s.finalWeight
+                  );
+
+                  return (
+                    <View key={s.id}>
+                      <View className="flex-row items-center justify-between px-5 py-4">
+                        <View className="flex-row items-center gap-3 flex-1 pr-3">
+                          <TactilePressable
+                            onPress={() => handleToggleLock(s.code)}
+                            scaleTo={0.93}
+                            accessibilityLabel={
+                              isLocked ? `Unlock ${s.code}` : `Lock ${s.code}`
+                            }
+                            style={isLocked ? lockedKeycapStyle : keycapStyle}
+                            className="w-9 h-9 rounded-xl items-center justify-center"
+                          >
+                            {isLocked ? (
+                              <Lock size={15} strokeWidth={2} color={palette.accent} />
+                            ) : (
+                              <Unlock
+                                size={15}
+                                strokeWidth={1.75}
+                                color={palette.textDim}
+                              />
+                            )}
+                          </TactilePressable>
+
+                          <View className="flex-1">
+                            <View className="flex-row items-center gap-1.5">
+                              <LedDot color={s.colorHex} size={5} />
+                              <Text
+                                style={{ color: palette.textPrimary }}
+                                className="font-sans-semibold text-[15px]"
+                              >
+                                {s.code}
+                              </Text>
+                            </View>
+                            <Text
+                              style={{
+                                color: postMidterm.isImpossible
+                                  ? palette.atRisk
+                                  : palette.textDim,
+                              }}
+                              className="font-sans text-xs mt-0.5"
+                            >
+                              Need{' '}
+                              <Text
+                                style={{ fontVariant: ['tabular-nums'] }}
+                                className="font-mono-medium"
+                              >
+                                {Math.max(1.0, postMidterm.requiredFinalGrade).toFixed(2)}
+                              </Text>{' '}
+                              final
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View
+                          style={wellStyle}
+                          className="flex-row items-center gap-1 p-1 rounded-xl"
+                        >
+                          <TactilePressable
+                            onPress={() => handleStepSolverGrade(s.code, -0.1)}
+                            scaleTo={0.92}
+                            accessibilityLabel={`Decrease ${s.code} grade`}
+                            style={keycapStyle}
+                            className="w-8 h-8 rounded-lg items-center justify-center"
+                          >
+                            <Minus
+                              size={13}
+                              strokeWidth={2}
+                              color={palette.textPrimary}
+                            />
+                          </TactilePressable>
+
+                          <Text
+                            style={{
+                              color: isLocked ? palette.accent : palette.textPrimary,
+                              fontVariant: ['tabular-nums'],
+                            }}
+                            className="w-10 text-center font-mono-semibold text-base"
+                          >
+                            {gradeValue.toFixed(1)}
+                          </Text>
+
+                          <TactilePressable
+                            onPress={() => handleStepSolverGrade(s.code, 0.1)}
+                            scaleTo={0.92}
+                            accessibilityLabel={`Increase ${s.code} grade`}
+                            style={keycapStyle}
+                            className="w-8 h-8 rounded-lg items-center justify-center"
+                          >
+                            <Plus size={13} strokeWidth={2} color={palette.textPrimary} />
+                          </TactilePressable>
                         </View>
                       </View>
 
-                      <View
-                        style={wellStyle}
-                        className="flex-row items-center gap-1 p-1 rounded-xl"
-                      >
-                        <Pressable
-                          onPress={() => handleStepSolverGrade(s.code, -0.1)}
-                          accessibilityLabel={`Decrease ${s.code} grade`}
-                          style={keycapStyle}
-                          className="w-8 h-8 rounded-lg items-center justify-center active:opacity-70"
-                        >
-                          <Minus size={13} strokeWidth={2} color={palette.textPrimary} />
-                        </Pressable>
-
-                        <Text
-                          style={{
-                            color: isLocked ? palette.accent : palette.textPrimary,
-                            fontVariant: ['tabular-nums'],
-                          }}
-                          className="w-10 text-center font-mono-semibold text-base"
-                        >
-                          {gradeValue.toFixed(1)}
-                        </Text>
-
-                        <Pressable
-                          onPress={() => handleStepSolverGrade(s.code, 0.1)}
-                          accessibilityLabel={`Increase ${s.code} grade`}
-                          style={keycapStyle}
-                          className="w-8 h-8 rounded-lg items-center justify-center active:opacity-70"
-                        >
-                          <Plus size={13} strokeWidth={2} color={palette.textPrimary} />
-                        </Pressable>
-                      </View>
+                      {idx < activeSubjects.length - 1 ? (
+                        <View
+                          style={{ height: 1, backgroundColor: palette.hairline }}
+                          className="mx-5"
+                        />
+                      ) : null}
                     </View>
+                  );
+                })}
+              </TactileCard>
+            </Animated.View>
+          ) : null}
 
-                    {idx < activeSubjects.length - 1 ? (
-                      <View
-                        style={{ height: 1, backgroundColor: palette.hairline }}
-                        className="mx-5"
-                      />
-                    ) : null}
-                  </View>
-                );
-              })}
-            </TactileCard>
-          </View>
-        ) : null}
-
-        {activeTab === 'baseline' ? (
-          <View className="gap-5">
-            {/* Quiet Baseline summary + Import CSV */}
-            <View className="flex-row items-center justify-between px-1">
-              <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
-                <Text
-                  style={{ color: palette.textPrimary, fontVariant: ['tabular-nums'] }}
-                  className="font-mono-medium"
-                >
-                  {`${baselineTotals.gwa.toFixed(0)}u`}
-                </Text>{' '}
-                GWA{'  ·  '}
-                <Text
-                  style={{ color: palette.textPrimary, fontVariant: ['tabular-nums'] }}
-                  className="font-mono-medium"
-                >
-                  {`${baselineTotals.nstp.toFixed(0)}u`}
-                </Text>{' '}
-                NSTP
-              </Text>
-
-              <Pressable
-                onPress={() => void handleImportCsv()}
-                className="py-1 active:opacity-70"
-              >
-                <Text
-                  style={{ color: palette.accent }}
-                  className="font-sans-medium text-sm"
-                >
-                  Import CSV
-                </Text>
-              </Pressable>
-            </View>
-
-            {csvFeedback ? (
-              <TactileCard className="px-5 py-3.5 flex-row items-center justify-between">
-                <Text
-                  style={{ color: palette.textMuted }}
-                  className="font-sans text-xs flex-1 pr-3"
-                >
-                  {csvFeedback}
-                </Text>
-                <Pressable onPress={() => setCsvFeedback(null)}>
+          {activeTab === 'baseline' ? (
+            <Animated.View entering={FadeIn.duration(220)} className="gap-5">
+              {/* Quiet Baseline summary + Import CSV */}
+              <View className="flex-row items-center justify-between px-1">
+                <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
                   <Text
-                    style={{ color: palette.textDim }}
-                    className="font-sans-medium text-xs"
+                    style={{ color: palette.textPrimary, fontVariant: ['tabular-nums'] }}
+                    className="font-mono-medium"
                   >
-                    Dismiss
+                    {`${baselineTotals.gwa.toFixed(0)}u`}
+                  </Text>{' '}
+                  GWA{'  ·  '}
+                  <Text
+                    style={{ color: palette.textPrimary, fontVariant: ['tabular-nums'] }}
+                    className="font-mono-medium"
+                  >
+                    {`${baselineTotals.nstp.toFixed(0)}u`}
+                  </Text>{' '}
+                  NSTP
+                </Text>
+
+                <Pressable
+                  onPress={() => void handleImportCsv()}
+                  className="py-1 active:opacity-70"
+                >
+                  <Text
+                    style={{ color: palette.accent }}
+                    className="font-sans-medium text-sm"
+                  >
+                    Import CSV
                   </Text>
                 </Pressable>
-              </TactileCard>
-            ) : null}
+              </View>
 
-            {/* Collapsible term groups */}
-            <View className="gap-3.5">
-              {priorTermGroups.map((group) => {
-                const expanded = Boolean(expandedTerms[group.key]);
-
-                return (
-                  <TactileCard key={group.key} noPadding className="overflow-hidden">
-                    <Pressable
-                      onPress={() => handleToggleTermGroup(group.key)}
-                      className="flex-row items-center justify-between px-5 py-4 active:opacity-70"
+              {csvFeedback ? (
+                <TactileCard className="px-5 py-3.5 flex-row items-center justify-between">
+                  <Text
+                    style={{ color: palette.textMuted }}
+                    className="font-sans text-xs flex-1 pr-3"
+                  >
+                    {csvFeedback}
+                  </Text>
+                  <Pressable onPress={() => setCsvFeedback(null)}>
+                    <Text
+                      style={{ color: palette.textDim }}
+                      className="font-sans-medium text-xs"
                     >
-                      <Text
-                        style={{ color: palette.textPrimary }}
-                        className="font-sans-semibold text-[15px]"
-                      >
-                        {group.label}
-                      </Text>
+                      Dismiss
+                    </Text>
+                  </Pressable>
+                </TactileCard>
+              ) : null}
 
-                      <View className="flex-row items-center gap-2.5">
-                        <Text
-                          style={{
-                            color: palette.textMuted,
-                            fontVariant: ['tabular-nums'],
-                          }}
-                          className="font-mono text-xs"
+              {/* Collapsible term groups */}
+              <View className="gap-3.5">
+                {priorTermGroups.map((group) => {
+                  const expanded = Boolean(expandedTerms[group.key]);
+
+                  return (
+                    <Animated.View key={group.key} layout={ACCORDION_LAYOUT}>
+                      <TactileCard noPadding className="overflow-hidden">
+                        <TactilePressable
+                          onPress={() => handleToggleTermGroup(group.key)}
+                          scaleTo={0.99}
+                          className="flex-row items-center justify-between px-5 py-4"
                         >
-                          {`${group.totalUnits.toFixed(0)}u`}
-                        </Text>
-                        {expanded ? (
-                          <ChevronDown
-                            size={15}
-                            strokeWidth={1.75}
-                            color={palette.textMuted}
-                          />
-                        ) : (
-                          <ChevronRight
-                            size={15}
-                            strokeWidth={1.75}
-                            color={palette.textDim}
-                          />
-                        )}
-                      </View>
-                    </Pressable>
+                          <Text
+                            style={{ color: palette.textPrimary }}
+                            className="font-sans-semibold text-[15px]"
+                          >
+                            {group.label}
+                          </Text>
 
-                    {expanded ? (
-                      <View>
-                        {group.subjects.map((subj) => {
-                          const record = gradeBySubjectId.get(subj.id);
-                          const isEditingPrior = editingPriorId === subj.id;
-
-                          return (
-                            <View key={subj.id}>
-                              <View
-                                style={{ height: 1, backgroundColor: palette.hairline }}
-                                className="mx-5"
+                          <View className="flex-row items-center gap-2.5">
+                            <Text
+                              style={{
+                                color: palette.textMuted,
+                                fontVariant: ['tabular-nums'],
+                              }}
+                              className="font-mono text-xs"
+                            >
+                              {`${group.totalUnits.toFixed(0)}u`}
+                            </Text>
+                            {expanded ? (
+                              <ChevronDown
+                                size={15}
+                                strokeWidth={1.75}
+                                color={palette.textMuted}
                               />
-                              <Pressable
-                                disabled={!subj.isGwaCounted}
-                                onPress={() =>
-                                  setEditingPriorId((prev) =>
-                                    prev === subj.id ? null : subj.id
-                                  )
-                                }
-                                className="flex-row items-center justify-between px-5 py-3.5 active:opacity-70"
-                              >
-                                <View className="flex-1 pr-4">
-                                  <Text
-                                    style={{
-                                      color: subj.isGwaCounted
-                                        ? palette.textPrimary
-                                        : palette.textMuted,
-                                    }}
-                                    className="font-sans-medium text-sm"
-                                  >
-                                    {subj.code}
-                                  </Text>
-                                  <Text
-                                    numberOfLines={1}
-                                    style={{ color: palette.textDim }}
-                                    className="font-sans text-xs mt-0.5"
-                                  >
-                                    {subj.name}
-                                  </Text>
-                                </View>
+                            ) : (
+                              <ChevronRight
+                                size={15}
+                                strokeWidth={1.75}
+                                color={palette.textDim}
+                              />
+                            )}
+                          </View>
+                        </TactilePressable>
 
-                                {subj.isGwaCounted ? (
-                                  <Text
-                                    style={{
-                                      color: palette.textPrimary,
-                                      fontVariant: ['tabular-nums'],
-                                    }}
-                                    className="font-mono-medium text-sm"
-                                  >
-                                    {record?.overallGrade !== null &&
-                                    record?.overallGrade !== undefined
-                                      ? record.overallGrade.toFixed(1)
-                                      : '—'}
-                                  </Text>
-                                ) : (
-                                  <Text
-                                    style={{ color: palette.textDim }}
-                                    className="font-sans text-xs"
-                                  >
-                                    Non-GWA
-                                  </Text>
-                                )}
-                              </Pressable>
+                        {expanded ? (
+                          <Animated.View entering={FadeIn.duration(180)}>
+                            {group.subjects.map((subj) => {
+                              const record = gradeBySubjectId.get(subj.id);
+                              const isEditingPrior = editingPriorId === subj.id;
 
-                              {isEditingPrior && subj.isGwaCounted ? (
-                                <View
-                                  style={{
-                                    backgroundColor: palette.well,
-                                    borderTopWidth: 1,
-                                    borderTopColor: palette.hairline,
-                                  }}
-                                  className="px-5 py-2.5 flex-row items-center justify-between"
-                                >
-                                  <Text
-                                    style={{ color: palette.textMuted }}
-                                    className="font-sans text-xs"
+                              return (
+                                <Animated.View key={subj.id} layout={ACCORDION_LAYOUT}>
+                                  <View
+                                    style={{
+                                      height: 1,
+                                      backgroundColor: palette.hairline,
+                                    }}
+                                    className="mx-5"
+                                  />
+                                  <TactilePressable
+                                    disabled={!subj.isGwaCounted}
+                                    scaleTo={0.99}
+                                    onPress={() =>
+                                      setEditingPriorId((prev) =>
+                                        prev === subj.id ? null : subj.id
+                                      )
+                                    }
+                                    className="flex-row items-center justify-between px-5 py-3.5"
                                   >
-                                    Official grade
-                                  </Text>
-                                  <View className="flex-row items-center gap-1.5">
-                                    <Pressable
-                                      onPress={() => handleStepPriorGrade(subj, -0.1)}
-                                      style={keycapStyle}
-                                      className="w-8 h-8 rounded-lg items-center justify-center active:opacity-70"
-                                    >
-                                      <Minus
-                                        size={13}
-                                        strokeWidth={2}
-                                        color={palette.textPrimary}
-                                      />
-                                    </Pressable>
-                                    <Text
+                                    <View className="flex-1 pr-4">
+                                      <Text
+                                        style={{
+                                          color: subj.isGwaCounted
+                                            ? palette.textPrimary
+                                            : palette.textMuted,
+                                        }}
+                                        className="font-sans-medium text-sm"
+                                      >
+                                        {subj.code}
+                                      </Text>
+                                      <Text
+                                        numberOfLines={1}
+                                        style={{ color: palette.textDim }}
+                                        className="font-sans text-xs mt-0.5"
+                                      >
+                                        {subj.name}
+                                      </Text>
+                                    </View>
+
+                                    {subj.isGwaCounted ? (
+                                      <Text
+                                        style={{
+                                          color: palette.textPrimary,
+                                          fontVariant: ['tabular-nums'],
+                                        }}
+                                        className="font-mono-medium text-sm"
+                                      >
+                                        {record?.overallGrade !== null &&
+                                        record?.overallGrade !== undefined
+                                          ? record.overallGrade.toFixed(1)
+                                          : '—'}
+                                      </Text>
+                                    ) : (
+                                      <Text
+                                        style={{ color: palette.textDim }}
+                                        className="font-sans text-xs"
+                                      >
+                                        Non-GWA
+                                      </Text>
+                                    )}
+                                  </TactilePressable>
+
+                                  {isEditingPrior && subj.isGwaCounted ? (
+                                    <Animated.View
+                                      entering={FadeIn.duration(180)}
                                       style={{
-                                        color: palette.accent,
-                                        fontVariant: ['tabular-nums'],
+                                        backgroundColor: palette.well,
+                                        borderTopWidth: 1,
+                                        borderTopColor: palette.hairline,
                                       }}
-                                      className="w-10 text-center font-mono-medium text-sm"
+                                      className="px-5 py-2.5 flex-row items-center justify-between"
                                     >
-                                      {record?.overallGrade !== null &&
-                                      record?.overallGrade !== undefined
-                                        ? record.overallGrade.toFixed(1)
-                                        : '—'}
-                                    </Text>
-                                    <Pressable
-                                      onPress={() => handleStepPriorGrade(subj, 0.1)}
-                                      style={keycapStyle}
-                                      className="w-8 h-8 rounded-lg items-center justify-center active:opacity-70"
-                                    >
-                                      <Plus
-                                        size={13}
-                                        strokeWidth={2}
-                                        color={palette.textPrimary}
-                                      />
-                                    </Pressable>
-                                  </View>
-                                </View>
-                              ) : null}
-                            </View>
-                          );
-                        })}
-                      </View>
-                    ) : null}
-                  </TactileCard>
-                );
-              })}
-            </View>
-          </View>
-        ) : null}
-      </ScrollView>
-    </SafeAreaView>
+                                      <Text
+                                        style={{ color: palette.textMuted }}
+                                        className="font-sans text-xs"
+                                      >
+                                        Official grade
+                                      </Text>
+                                      <View className="flex-row items-center gap-1.5">
+                                        <TactilePressable
+                                          onPress={() => handleStepPriorGrade(subj, -0.1)}
+                                          scaleTo={0.92}
+                                          style={keycapStyle}
+                                          className="w-8 h-8 rounded-lg items-center justify-center"
+                                        >
+                                          <Minus
+                                            size={13}
+                                            strokeWidth={2}
+                                            color={palette.textPrimary}
+                                          />
+                                        </TactilePressable>
+                                        <Text
+                                          style={{
+                                            color: palette.accent,
+                                            fontVariant: ['tabular-nums'],
+                                          }}
+                                          className="w-10 text-center font-mono-medium text-sm"
+                                        >
+                                          {record?.overallGrade !== null &&
+                                          record?.overallGrade !== undefined
+                                            ? record.overallGrade.toFixed(1)
+                                            : '—'}
+                                        </Text>
+                                        <TactilePressable
+                                          onPress={() => handleStepPriorGrade(subj, 0.1)}
+                                          scaleTo={0.92}
+                                          style={keycapStyle}
+                                          className="w-8 h-8 rounded-lg items-center justify-center"
+                                        >
+                                          <Plus
+                                            size={13}
+                                            strokeWidth={2}
+                                            color={palette.textPrimary}
+                                          />
+                                        </TactilePressable>
+                                      </View>
+                                    </Animated.View>
+                                  ) : null}
+                                </Animated.View>
+                              );
+                            })}
+                          </Animated.View>
+                        ) : null}
+                      </TactileCard>
+                    </Animated.View>
+                  );
+                })}
+              </View>
+            </Animated.View>
+          ) : null}
+        </ScrollView>
+      </SafeAreaView>
+    </ChassisBackground>
   );
 }

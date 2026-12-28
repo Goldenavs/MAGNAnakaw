@@ -4,19 +4,20 @@ import { useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
   type ViewStyle,
 } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { EffortLevel, Subject } from '@/db';
+import { ChassisBackground } from '@/components/ui/ChassisBackground';
 import { LedDot } from '@/components/ui/LedDot';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SegmentSwitch } from '@/components/ui/SegmentSwitch';
-import { TactileCard } from '@/components/ui/TactileCard';
+import { TactileCard, TactilePressable } from '@/components/ui/TactileCard';
 import { useAcademicStore } from '@/stores/useAcademicStore';
 import { useTheme } from '@/theme/useTheme';
 
@@ -249,329 +250,337 @@ export default function QuickLogModal() {
   };
 
   return (
-    <SafeAreaView
-      edges={['top', 'bottom']}
-      style={{ backgroundColor: palette.background }}
-      className="flex-1"
-    >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="flex-1"
-      >
-        <ScreenHeader
-          title="Log"
-          right={
-            <Pressable
-              onPress={() => router.back()}
-              hitSlop={12}
-              accessibilityLabel="Close"
-              style={keycapInactiveStyle}
-              className="w-9 h-9 rounded-xl items-center justify-center active:opacity-75"
-            >
-              <X size={17} strokeWidth={1.75} color={palette.textMuted} />
-            </Pressable>
-          }
-        />
-
-        <View className="px-6 pt-1 pb-4">
-          <SegmentSwitch
-            options={MODE_OPTIONS}
-            value={mode}
-            onChange={(next) => {
-              setMode(next);
-              setErrorMsg(null);
-            }}
-          />
-        </View>
-
-        <ScrollView
+    <ChassisBackground>
+      <SafeAreaView edges={['top', 'bottom']} className="flex-1">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           className="flex-1"
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            flexGrow: 1,
-            justifyContent: 'flex-end',
-            paddingHorizontal: 24,
-            paddingBottom: 24,
-          }}
         >
-          <View className="gap-6">
-            {/* 3x2 Physical Keycap Subject Grid */}
-            <View className="gap-2">
-              {subjectGridRows.map((row, rowIdx) => (
-                <View key={rowIdx} className="flex-row gap-2">
-                  {row.map((subject) => {
-                    const active = subject.id === selectedSubject?.id;
-                    return (
-                      <Pressable
-                        key={subject.id}
-                        onPress={() => setSubjectId(subject.id)}
-                        style={active ? keycapActiveStyle : keycapInactiveStyle}
-                        className="flex-1 rounded-xl px-3 py-3 flex-row items-center justify-center gap-1.5 active:opacity-75"
-                      >
-                        <LedDot color={subject.colorHex} size={5} halo={active} />
-                        <Text
-                          numberOfLines={1}
-                          style={{
-                            color: active ? palette.accent : palette.textMuted,
-                          }}
-                          className="font-sans-medium text-xs"
+          <ScreenHeader
+            title="Log"
+            right={
+              <TactilePressable
+                onPress={() => router.back()}
+                hitSlop={12}
+                scaleTo={0.94}
+                accessibilityLabel="Close"
+                style={keycapInactiveStyle}
+                className="w-9 h-9 rounded-xl items-center justify-center"
+              >
+                <X size={17} strokeWidth={1.75} color={palette.textMuted} />
+              </TactilePressable>
+            }
+          />
+
+          <View className="px-6 pt-1 pb-4">
+            <SegmentSwitch
+              options={MODE_OPTIONS}
+              value={mode}
+              onChange={(next) => {
+                setMode(next);
+                setErrorMsg(null);
+              }}
+            />
+          </View>
+
+          <ScrollView
+            className="flex-1"
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{
+              flexGrow: 1,
+              justifyContent: 'flex-end',
+              paddingHorizontal: 24,
+              paddingBottom: 24,
+            }}
+          >
+            <View className="gap-6">
+              {/* 3x2 Physical Keycap Subject Grid */}
+              <View className="gap-2">
+                {subjectGridRows.map((row, rowIdx) => (
+                  <View key={rowIdx} className="flex-row gap-2">
+                    {row.map((subject) => {
+                      const active = subject.id === selectedSubject?.id;
+                      return (
+                        <TactilePressable
+                          key={subject.id}
+                          onPress={() => setSubjectId(subject.id)}
+                          scaleTo={0.96}
+                          style={active ? keycapActiveStyle : keycapInactiveStyle}
+                          className="flex-1 rounded-xl px-3 py-3 flex-row items-center justify-center gap-1.5"
                         >
-                          {subject.code}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ))}
-            </View>
-
-            {/* Mode-Specific Inputs */}
-            {mode === 'score' ? (
-              <View className="gap-4">
-                <TextInput
-                  value={scoreTitle}
-                  onChangeText={setScoreTitle}
-                  placeholder="Assessment title"
-                  placeholderTextColor={palette.textDim}
-                  style={[inputWellStyle, { color: palette.textPrimary }]}
-                  className="rounded-xl px-4 py-3.5 font-sans text-[15px]"
-                />
-
-                <View className="gap-2">
-                  <View className="flex-row gap-2.5">
-                    <TextInput
-                      value={earned}
-                      onChangeText={setEarned}
-                      placeholder="Earned"
-                      placeholderTextColor={palette.textDim}
-                      keyboardType="decimal-pad"
-                      style={[
-                        inputWellStyle,
-                        { color: palette.textPrimary, fontVariant: ['tabular-nums'] },
-                      ]}
-                      className="flex-1 rounded-xl px-4 py-3.5 font-mono-medium text-[15px]"
-                    />
-                    <TextInput
-                      value={maxScore}
-                      onChangeText={setMaxScore}
-                      placeholder="Max"
-                      placeholderTextColor={palette.textDim}
-                      keyboardType="decimal-pad"
-                      style={[
-                        inputWellStyle,
-                        { color: palette.textPrimary, fontVariant: ['tabular-nums'] },
-                      ]}
-                      className="flex-1 rounded-xl px-4 py-3.5 font-mono-medium text-[15px]"
-                    />
-                  </View>
-                  {computedPct !== null ? (
-                    <Text
-                      style={{ color: palette.accent, fontVariant: ['tabular-nums'] }}
-                      className="font-mono-medium text-xs px-1"
-                    >
-                      {`${computedPct.toFixed(1)}%`}
-                    </Text>
-                  ) : null}
-                </View>
-
-                <TactileCard noPadding className="overflow-hidden">
-                  {categories.map((cat, idx) => {
-                    const active = cat.id === activeComponentId;
-                    return (
-                      <View key={cat.id}>
-                        <Pressable
-                          onPress={() => setSelectedComponentId(cat.id)}
-                          style={{
-                            backgroundColor: active
-                              ? isDark
-                                ? palette.elevated
-                                : palette.well
-                              : 'transparent',
-                          }}
-                          className="flex-row items-center justify-between px-4 py-3.5 active:opacity-75"
-                        >
+                          <LedDot color={subject.colorHex} size={5} halo={active} />
                           <Text
                             numberOfLines={1}
                             style={{
                               color: active ? palette.accent : palette.textMuted,
                             }}
-                            className="font-sans-medium text-sm flex-1 pr-3"
+                            className="font-sans-medium text-xs"
                           >
-                            {cat.name}
+                            {subject.code}
                           </Text>
-                          <Text
+                        </TactilePressable>
+                      );
+                    })}
+                  </View>
+                ))}
+              </View>
+
+              {/* Mode-Specific Inputs */}
+              {mode === 'score' ? (
+                <Animated.View entering={FadeIn.duration(220)} className="gap-4">
+                  <TextInput
+                    value={scoreTitle}
+                    onChangeText={setScoreTitle}
+                    placeholder="Assessment title"
+                    placeholderTextColor={palette.textDim}
+                    style={[inputWellStyle, { color: palette.textPrimary }]}
+                    className="rounded-xl px-4 py-3.5 font-sans text-[15px]"
+                  />
+
+                  <View className="gap-2">
+                    <View className="flex-row gap-2.5">
+                      <TextInput
+                        value={earned}
+                        onChangeText={setEarned}
+                        placeholder="Earned"
+                        placeholderTextColor={palette.textDim}
+                        keyboardType="decimal-pad"
+                        style={[
+                          inputWellStyle,
+                          { color: palette.textPrimary, fontVariant: ['tabular-nums'] },
+                        ]}
+                        className="flex-1 rounded-xl px-4 py-3.5 font-mono-medium text-[15px]"
+                      />
+                      <TextInput
+                        value={maxScore}
+                        onChangeText={setMaxScore}
+                        placeholder="Max"
+                        placeholderTextColor={palette.textDim}
+                        keyboardType="decimal-pad"
+                        style={[
+                          inputWellStyle,
+                          { color: palette.textPrimary, fontVariant: ['tabular-nums'] },
+                        ]}
+                        className="flex-1 rounded-xl px-4 py-3.5 font-mono-medium text-[15px]"
+                      />
+                    </View>
+                    {computedPct !== null ? (
+                      <Text
+                        style={{ color: palette.accent, fontVariant: ['tabular-nums'] }}
+                        className="font-mono-medium text-xs px-1"
+                      >
+                        {`${computedPct.toFixed(1)}%`}
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  <TactileCard noPadding className="overflow-hidden">
+                    {categories.map((cat, idx) => {
+                      const active = cat.id === activeComponentId;
+                      return (
+                        <View key={cat.id}>
+                          <TactilePressable
+                            onPress={() => setSelectedComponentId(cat.id)}
+                            scaleTo={0.99}
                             style={{
-                              color: active ? palette.accent : palette.textDim,
-                              fontVariant: ['tabular-nums'],
+                              backgroundColor: active
+                                ? isDark
+                                  ? palette.elevated
+                                  : palette.well
+                                : 'transparent',
                             }}
-                            className="font-mono text-xs"
-                          >
-                            {`${cat.weightPercent}%`}
-                          </Text>
-                        </Pressable>
-                        {idx < categories.length - 1 ? (
-                          <View
-                            style={{ height: 1, backgroundColor: palette.hairline }}
-                            className="mx-4"
-                          />
-                        ) : null}
-                      </View>
-                    );
-                  })}
-                </TactileCard>
-              </View>
-            ) : null}
-
-            {mode === 'exam' ? (
-              <View className="gap-4">
-                <TextInput
-                  value={examTitle}
-                  onChangeText={setExamTitle}
-                  placeholder="Exam or deadline title"
-                  placeholderTextColor={palette.textDim}
-                  style={[inputWellStyle, { color: palette.textPrimary }]}
-                  className="rounded-xl px-4 py-3.5 font-sans text-[15px]"
-                />
-
-                <TextInput
-                  value={examDateTime}
-                  onChangeText={setExamDateTime}
-                  placeholder="2026-03-24 10:00"
-                  placeholderTextColor={palette.textDim}
-                  style={[
-                    inputWellStyle,
-                    { color: palette.textPrimary, fontVariant: ['tabular-nums'] },
-                  ]}
-                  className="rounded-xl px-4 py-3.5 font-mono text-[15px]"
-                />
-
-                <View style={inputWellStyle} className="rounded-xl p-1 flex-row gap-1">
-                  {EFFORT_OPTIONS.map((opt) => {
-                    const active = effort === opt.value;
-                    return (
-                      <Pressable
-                        key={opt.value}
-                        onPress={() => setEffort(opt.value)}
-                        style={active ? switchThumbStyle : undefined}
-                        className="flex-1 py-2.5 rounded-lg items-center justify-center active:opacity-75"
-                      >
-                        <Text
-                          style={{
-                            color: active ? palette.accent : palette.textMuted,
-                          }}
-                          className="font-sans-medium text-xs"
-                        >
-                          {opt.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : null}
-
-            {mode === 'mistake' ? (
-              <View className="gap-4">
-                <View style={inputWellStyle} className="rounded-xl p-1 flex-row gap-1">
-                  {SOURCE_OPTIONS.map((src) => {
-                    const active = mistakeSource === src;
-                    return (
-                      <Pressable
-                        key={src}
-                        onPress={() => setMistakeSource(src)}
-                        style={active ? switchThumbStyle : undefined}
-                        className="flex-1 py-2.5 rounded-lg items-center justify-center active:opacity-75"
-                      >
-                        <Text
-                          style={{
-                            color: active ? palette.accent : palette.textMuted,
-                          }}
-                          className="font-sans-medium text-xs"
-                        >
-                          {src}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                <View className="gap-2">
-                  {ERROR_TAG_ROWS.map((row, rowIdx) => (
-                    <View key={rowIdx} className="flex-row gap-2">
-                      {row.map((tag) => {
-                        const active = errorTag === tag;
-                        return (
-                          <Pressable
-                            key={tag}
-                            onPress={() => setErrorTag(tag)}
-                            style={active ? keycapActiveStyle : keycapInactiveStyle}
-                            className="flex-1 py-3 rounded-xl items-center justify-center active:opacity-75"
+                            className="flex-row items-center justify-between px-4 py-3.5"
                           >
                             <Text
+                              numberOfLines={1}
                               style={{
                                 color: active ? palette.accent : palette.textMuted,
                               }}
-                              className="font-sans-medium text-xs"
+                              className="font-sans-medium text-sm flex-1 pr-3"
                             >
-                              {tag}
+                              {cat.name}
                             </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  ))}
-                </View>
+                            <Text
+                              style={{
+                                color: active ? palette.accent : palette.textDim,
+                                fontVariant: ['tabular-nums'],
+                              }}
+                              className="font-mono text-xs"
+                            >
+                              {`${cat.weightPercent}%`}
+                            </Text>
+                          </TactilePressable>
+                          {idx < categories.length - 1 ? (
+                            <View
+                              style={{ height: 1, backgroundColor: palette.hairline }}
+                              className="mx-4"
+                            />
+                          ) : null}
+                        </View>
+                      );
+                    })}
+                  </TactileCard>
+                </Animated.View>
+              ) : null}
 
-                <TextInput
-                  value={mistakeSummary}
-                  onChangeText={setMistakeSummary}
-                  placeholder="What went wrong?"
-                  placeholderTextColor={palette.textDim}
-                  style={[inputWellStyle, { color: palette.textPrimary }]}
-                  className="rounded-xl px-4 py-3.5 font-sans text-[15px]"
-                />
-              </View>
-            ) : null}
+              {mode === 'exam' ? (
+                <Animated.View entering={FadeIn.duration(220)} className="gap-4">
+                  <TextInput
+                    value={examTitle}
+                    onChangeText={setExamTitle}
+                    placeholder="Exam or deadline title"
+                    placeholderTextColor={palette.textDim}
+                    style={[inputWellStyle, { color: palette.textPrimary }]}
+                    className="rounded-xl px-4 py-3.5 font-sans text-[15px]"
+                  />
 
-            {errorMsg ? (
-              <Text style={{ color: palette.atRisk }} className="font-sans text-xs px-1">
-                {errorMsg}
-              </Text>
-            ) : null}
-          </View>
-        </ScrollView>
+                  <TextInput
+                    value={examDateTime}
+                    onChangeText={setExamDateTime}
+                    placeholder="2026-03-24 10:00"
+                    placeholderTextColor={palette.textDim}
+                    style={[
+                      inputWellStyle,
+                      { color: palette.textPrimary, fontVariant: ['tabular-nums'] },
+                    ]}
+                    className="rounded-xl px-4 py-3.5 font-mono text-[15px]"
+                  />
 
-        {/* Signal Orange Physical Keycap CTA */}
-        <View className="px-6 pb-4 pt-2">
-          <Pressable
-            onPress={() => void handleSave()}
-            style={{
-              backgroundColor: palette.accent,
-              borderWidth: 1,
-              borderColor: palette.accent,
-              borderTopColor: 'rgba(255,255,255,0.28)',
-              ...(isDark
-                ? {}
-                : {
-                    shadowColor: palette.accent,
-                    shadowOpacity: 0.25,
-                    shadowRadius: 8,
-                    shadowOffset: { width: 0, height: 3 },
-                    elevation: 3,
-                  }),
-            }}
-            className="w-full rounded-xl py-4 items-center justify-center active:opacity-80"
-          >
-            <Text
-              style={{ color: palette.onAccent }}
-              className="font-sans-semibold text-[15px]"
+                  <View style={inputWellStyle} className="rounded-xl p-1 flex-row gap-1">
+                    {EFFORT_OPTIONS.map((opt) => {
+                      const active = effort === opt.value;
+                      return (
+                        <TactilePressable
+                          key={opt.value}
+                          onPress={() => setEffort(opt.value)}
+                          scaleTo={0.96}
+                          style={active ? switchThumbStyle : undefined}
+                          className="flex-1 py-2.5 rounded-lg items-center justify-center"
+                        >
+                          <Text
+                            style={{
+                              color: active ? palette.accent : palette.textMuted,
+                            }}
+                            className="font-sans-medium text-xs"
+                          >
+                            {opt.label}
+                          </Text>
+                        </TactilePressable>
+                      );
+                    })}
+                  </View>
+                </Animated.View>
+              ) : null}
+
+              {mode === 'mistake' ? (
+                <Animated.View entering={FadeIn.duration(220)} className="gap-4">
+                  <View style={inputWellStyle} className="rounded-xl p-1 flex-row gap-1">
+                    {SOURCE_OPTIONS.map((src) => {
+                      const active = mistakeSource === src;
+                      return (
+                        <TactilePressable
+                          key={src}
+                          onPress={() => setMistakeSource(src)}
+                          scaleTo={0.96}
+                          style={active ? switchThumbStyle : undefined}
+                          className="flex-1 py-2.5 rounded-lg items-center justify-center"
+                        >
+                          <Text
+                            style={{
+                              color: active ? palette.accent : palette.textMuted,
+                            }}
+                            className="font-sans-medium text-xs"
+                          >
+                            {src}
+                          </Text>
+                        </TactilePressable>
+                      );
+                    })}
+                  </View>
+
+                  <View className="gap-2">
+                    {ERROR_TAG_ROWS.map((row, rowIdx) => (
+                      <View key={rowIdx} className="flex-row gap-2">
+                        {row.map((tag) => {
+                          const active = errorTag === tag;
+                          return (
+                            <TactilePressable
+                              key={tag}
+                              onPress={() => setErrorTag(tag)}
+                              scaleTo={0.96}
+                              style={active ? keycapActiveStyle : keycapInactiveStyle}
+                              className="flex-1 py-3 rounded-xl items-center justify-center"
+                            >
+                              <Text
+                                style={{
+                                  color: active ? palette.accent : palette.textMuted,
+                                }}
+                                className="font-sans-medium text-xs"
+                              >
+                                {tag}
+                              </Text>
+                            </TactilePressable>
+                          );
+                        })}
+                      </View>
+                    ))}
+                  </View>
+
+                  <TextInput
+                    value={mistakeSummary}
+                    onChangeText={setMistakeSummary}
+                    placeholder="What went wrong?"
+                    placeholderTextColor={palette.textDim}
+                    style={[inputWellStyle, { color: palette.textPrimary }]}
+                    className="rounded-xl px-4 py-3.5 font-sans text-[15px]"
+                  />
+                </Animated.View>
+              ) : null}
+
+              {errorMsg ? (
+                <Text
+                  style={{ color: palette.atRisk }}
+                  className="font-sans text-xs px-1"
+                >
+                  {errorMsg}
+                </Text>
+              ) : null}
+            </View>
+          </ScrollView>
+
+          {/* Signal Orange Physical Keycap CTA */}
+          <View className="px-6 pb-4 pt-2">
+            <TactilePressable
+              onPress={() => void handleSave()}
+              scaleTo={0.98}
+              style={{
+                backgroundColor: palette.accent,
+                borderWidth: 1,
+                borderColor: palette.accent,
+                borderTopColor: 'rgba(255,255,255,0.28)',
+                ...(isDark
+                  ? {}
+                  : {
+                      shadowColor: palette.accent,
+                      shadowOpacity: 0.25,
+                      shadowRadius: 8,
+                      shadowOffset: { width: 0, height: 3 },
+                      elevation: 3,
+                    }),
+              }}
+              className="w-full rounded-xl py-4 items-center justify-center"
             >
-              Save
-            </Text>
-          </Pressable>
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+              <Text
+                style={{ color: palette.onAccent }}
+                className="font-sans-semibold text-[15px]"
+              >
+                Save
+              </Text>
+            </TactilePressable>
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </ChassisBackground>
   );
 }
