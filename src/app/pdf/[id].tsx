@@ -2,9 +2,11 @@ import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { ArrowLeft, Trash2 } from 'lucide-react-native';
+import { ChassisBackground } from '@/components/ui/ChassisBackground';
 import { LedDot } from '@/components/ui/LedDot';
-import { TactileCard } from '@/components/ui/TactileCard';
+import { TactileCard, TactilePressable } from '@/components/ui/TactileCard';
 import { useAcademicStore } from '@/stores/useAcademicStore';
 import { useTheme } from '@/theme/useTheme';
 
@@ -50,40 +52,38 @@ export default function PdfViewerScreen() {
     ] as const;
   }, [page]);
 
-  const hardwareKeyStyle = (pressed: boolean) => ({
-    backgroundColor: pressed ? palette.elevated : palette.surface,
+  const hardwareKeyStyle = {
+    backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.border,
-    borderTopColor: pressed ? palette.border : palette.specular,
+    borderTopColor: palette.specular,
     ...(isDark
       ? {}
       : {
           shadowColor: '#141619',
-          shadowOpacity: pressed ? 0.02 : 0.06,
+          shadowOpacity: 0.06,
           shadowRadius: 4,
           shadowOffset: { width: 0, height: 2 },
-          elevation: pressed ? 0 : 1,
+          elevation: 1,
         }),
-  });
+  };
 
   if (!doc) {
     return (
-      <View
-        style={{ paddingTop: insets.top, backgroundColor: palette.background }}
-        className="flex-1 px-6 pt-6"
-      >
-        <Pressable
+      <ChassisBackground style={{ paddingTop: insets.top }} className="px-6 pt-6">
+        <TactilePressable
           onPress={() => router.back()}
           hitSlop={12}
-          style={({ pressed }) => hardwareKeyStyle(pressed)}
+          scaleTo={0.96}
+          style={hardwareKeyStyle}
           className="w-9 h-9 rounded-xl items-center justify-center mb-6"
         >
           <ArrowLeft size={18} strokeWidth={1.75} color={palette.textPrimary} />
-        </Pressable>
+        </TactilePressable>
         <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
           Document not found.
         </Text>
-      </View>
+      </ChassisBackground>
     );
   }
 
@@ -105,22 +105,20 @@ export default function PdfViewerScreen() {
   const skeletonBarColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(20,22,25,0.07)';
 
   return (
-    <View
-      style={{ paddingTop: insets.top, backgroundColor: palette.background }}
-      className="flex-1"
-    >
+    <ChassisBackground style={{ paddingTop: insets.top }}>
       {/* Quiet top bar */}
       <View className="flex-row items-center justify-between px-6 pt-4 pb-4 gap-4">
         <View className="flex-row items-center gap-3.5 flex-1">
-          <Pressable
+          <TactilePressable
             onPress={() => router.back()}
             hitSlop={12}
+            scaleTo={0.96}
             accessibilityLabel="Back"
-            style={({ pressed }) => hardwareKeyStyle(pressed)}
+            style={hardwareKeyStyle}
             className="w-9 h-9 rounded-xl items-center justify-center"
           >
             <ArrowLeft size={18} strokeWidth={1.75} color={palette.textPrimary} />
-          </Pressable>
+          </TactilePressable>
 
           <View className="flex-1">
             <Text
@@ -162,73 +160,75 @@ export default function PdfViewerScreen() {
 
       {/* Calm tactile reading canvas */}
       <View className="flex-1 px-6 py-2 justify-center">
-        <TactileCard
-          noPadding
-          className="flex-1 p-7 justify-between overflow-hidden relative"
-        >
-          {/* Quiet page watermark */}
-          <View
-            pointerEvents="none"
-            className="absolute inset-0 items-center justify-center"
+        <Animated.View key={page} entering={FadeIn.duration(180)} className="flex-1">
+          <TactileCard
+            noPadding
+            className="flex-1 p-7 justify-between overflow-hidden relative"
           >
-            <Text
-              style={{ color: watermarkColor }}
-              className="font-mono-semibold text-[96px]"
+            {/* Quiet page watermark */}
+            <View
+              pointerEvents="none"
+              className="absolute inset-0 items-center justify-center"
             >
-              {page}
-            </Text>
-          </View>
-
-          <View>
-            <View className="flex-row items-center gap-2.5 mb-6">
-              <LedDot color={subject?.colorHex ?? palette.accent} size={5} />
               <Text
-                numberOfLines={1}
-                style={{ color: palette.textMuted }}
-                className="font-mono text-xs flex-1"
+                style={{ color: watermarkColor }}
+                className="font-mono-semibold text-[96px]"
               >
-                {doc.title}
+                {page}
               </Text>
             </View>
 
+            <View>
+              <View className="flex-row items-center gap-2.5 mb-6">
+                <LedDot color={subject?.colorHex ?? palette.accent} size={5} />
+                <Text
+                  numberOfLines={1}
+                  style={{ color: palette.textMuted }}
+                  className="font-mono text-xs flex-1"
+                >
+                  {doc.title}
+                </Text>
+              </View>
+
+              <View className="gap-3.5">
+                {lineWidths.slice(0, 3).map((w, idx) => (
+                  <View
+                    key={`top-${idx}`}
+                    style={{ width: w, backgroundColor: skeletonBarColor }}
+                    className="h-1.5 rounded-full"
+                  />
+                ))}
+              </View>
+            </View>
+
+            {/* Recessed offline vault info well */}
+            <TactileCard recessed noPadding className="rounded-xl p-5 gap-2">
+              <Text
+                style={{ color: palette.textPrimary }}
+                className="font-sans-medium text-xs"
+              >
+                Stored offline in local vault
+              </Text>
+              <Text
+                numberOfLines={2}
+                style={{ color: palette.textDim }}
+                className="font-mono text-[11px]"
+              >
+                {doc.localUri}
+              </Text>
+            </TactileCard>
+
             <View className="gap-3.5">
-              {lineWidths.slice(0, 3).map((w, idx) => (
+              {lineWidths.slice(2).map((w, idx) => (
                 <View
-                  key={`top-${idx}`}
+                  key={`bot-${idx}`}
                   style={{ width: w, backgroundColor: skeletonBarColor }}
                   className="h-1.5 rounded-full"
                 />
               ))}
             </View>
-          </View>
-
-          {/* Recessed offline vault info well */}
-          <TactileCard recessed noPadding className="rounded-xl p-5 gap-2">
-            <Text
-              style={{ color: palette.textPrimary }}
-              className="font-sans-medium text-xs"
-            >
-              Stored offline in local vault
-            </Text>
-            <Text
-              numberOfLines={2}
-              style={{ color: palette.textDim }}
-              className="font-mono text-[11px]"
-            >
-              {doc.localUri}
-            </Text>
           </TactileCard>
-
-          <View className="gap-3.5">
-            {lineWidths.slice(2).map((w, idx) => (
-              <View
-                key={`bot-${idx}`}
-                style={{ width: w, backgroundColor: skeletonBarColor }}
-                className="h-1.5 rounded-full"
-              />
-            ))}
-          </View>
-        </TactileCard>
+        </Animated.View>
       </View>
 
       {/* Tactile bottom pager */}
@@ -236,14 +236,12 @@ export default function PdfViewerScreen() {
         style={{ paddingBottom: Math.max(insets.bottom, 16) }}
         className="px-6 pt-5 flex-row items-center justify-center gap-5"
       >
-        <Pressable
+        <TactilePressable
           onPress={handlePrev}
           disabled={page <= 1}
           hitSlop={12}
-          style={({ pressed }) => [
-            hardwareKeyStyle(pressed),
-            page <= 1 ? { opacity: 0.35 } : null,
-          ]}
+          scaleTo={0.96}
+          style={[hardwareKeyStyle, page <= 1 ? { opacity: 0.35 } : null]}
           className="py-2 px-4 rounded-xl"
         >
           <Text
@@ -252,7 +250,7 @@ export default function PdfViewerScreen() {
           >
             Prev
           </Text>
-        </Pressable>
+        </TactilePressable>
 
         <Text style={{ color: palette.textDim }} className="font-sans text-sm">
           ·
@@ -266,14 +264,12 @@ export default function PdfViewerScreen() {
           ·
         </Text>
 
-        <Pressable
+        <TactilePressable
           onPress={handleNext}
           disabled={page >= totalPages}
           hitSlop={12}
-          style={({ pressed }) => [
-            hardwareKeyStyle(pressed),
-            page >= totalPages ? { opacity: 0.35 } : null,
-          ]}
+          scaleTo={0.96}
+          style={[hardwareKeyStyle, page >= totalPages ? { opacity: 0.35 } : null]}
           className="py-2 px-4 rounded-xl"
         >
           <Text
@@ -282,8 +278,8 @@ export default function PdfViewerScreen() {
           >
             Next
           </Text>
-        </Pressable>
+        </TactilePressable>
       </View>
-    </View>
+    </ChassisBackground>
   );
 }

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { ArrowLeft, Check, X } from 'lucide-react-native';
+import { ChassisBackground } from '@/components/ui/ChassisBackground';
 import { LedDot } from '@/components/ui/LedDot';
-import { TactileCard } from '@/components/ui/TactileCard';
+import { TactileCard, TactilePressable } from '@/components/ui/TactileCard';
 import { useAcademicStore } from '@/stores/useAcademicStore';
 import { useTheme } from '@/theme/useTheme';
 
@@ -130,21 +132,21 @@ export default function QuizRunnerScreen() {
     setResults([]);
   };
 
-  const hardwareKeyStyle = (pressed: boolean) => ({
-    backgroundColor: pressed ? palette.elevated : palette.surface,
+  const hardwareKeyStyle = {
+    backgroundColor: palette.surface,
     borderWidth: 1,
     borderColor: palette.border,
-    borderTopColor: pressed ? palette.border : palette.specular,
+    borderTopColor: palette.specular,
     ...(isDark
       ? {}
       : {
           shadowColor: '#141619',
-          shadowOpacity: pressed ? 0.02 : 0.06,
+          shadowOpacity: 0.06,
           shadowRadius: 4,
           shadowOffset: { width: 0, height: 2 },
-          elevation: pressed ? 0 : 1,
+          elevation: 1,
         }),
-  });
+  };
 
   const accentKeycapStyle = {
     backgroundColor: palette.accent,
@@ -154,42 +156,38 @@ export default function QuizRunnerScreen() {
 
   if (!quiz) {
     return (
-      <View
-        style={{ paddingTop: insets.top, backgroundColor: palette.background }}
-        className="flex-1 px-6 pt-6"
-      >
-        <Pressable
+      <ChassisBackground style={{ paddingTop: insets.top }} className="px-6 pt-6">
+        <TactilePressable
           onPress={() => router.back()}
           hitSlop={12}
-          style={({ pressed }) => hardwareKeyStyle(pressed)}
+          scaleTo={0.96}
+          style={hardwareKeyStyle}
           className="w-9 h-9 rounded-xl items-center justify-center mb-6"
         >
           <ArrowLeft size={18} strokeWidth={1.75} color={palette.textPrimary} />
-        </Pressable>
+        </TactilePressable>
         <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
           Quiz not found.
         </Text>
-      </View>
+      </ChassisBackground>
     );
   }
 
   return (
-    <View
-      style={{ paddingTop: insets.top, backgroundColor: palette.background }}
-      className="flex-1"
-    >
+    <ChassisBackground style={{ paddingTop: insets.top }}>
       {/* Quiet top bar */}
       <View className="flex-row items-center justify-between px-6 pt-4 pb-3 gap-3">
         <View className="flex-row items-center gap-3.5 flex-1">
-          <Pressable
+          <TactilePressable
             onPress={() => router.back()}
             hitSlop={12}
+            scaleTo={0.96}
             accessibilityLabel="Back"
-            style={({ pressed }) => hardwareKeyStyle(pressed)}
+            style={hardwareKeyStyle}
             className="w-9 h-9 rounded-xl items-center justify-center"
           >
             <ArrowLeft size={18} strokeWidth={1.75} color={palette.textPrimary} />
-          </Pressable>
+          </TactilePressable>
 
           <View className="flex-1">
             <Text
@@ -263,104 +261,117 @@ export default function QuizRunnerScreen() {
           }}
           showsVerticalScrollIndicator={false}
         >
-          <TactileCard noPadding className="rounded-3xl p-7">
-            <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
-              Quiz complete
-            </Text>
-            <Text
-              style={{
-                color:
-                  finalScorePct >= 80
-                    ? palette.onTrack
-                    : finalScorePct >= 60
-                      ? palette.bufferZone
-                      : palette.atRisk,
-              }}
-              className="font-mono-semibold text-5xl mt-2"
-            >
-              {`${finalScorePct}%`}
-            </Text>
-            <Text style={{ color: palette.textMuted }} className="font-sans text-sm mt-1">
-              <Text style={{ color: palette.textPrimary }} className="font-mono text-sm">
-                {correctCount}
-              </Text>{' '}
-              of{' '}
-              <Text style={{ color: palette.textPrimary }} className="font-mono text-sm">
-                {questions.length}
-              </Text>{' '}
-              correct
-              {attempts.length > 0 ? ` · ${attempts.length} attempts` : ''}
-            </Text>
-
-            <TactileCard recessed noPadding className="mt-7 overflow-hidden">
-              {questions.map((q, qIdx) => {
-                const passed = results[qIdx];
-                return (
-                  <View
-                    key={q.id}
-                    style={{
-                      borderTopWidth: qIdx > 0 ? 1 : 0,
-                      borderTopColor: palette.hairline,
-                    }}
-                    className="flex-row items-center justify-between px-4 py-3"
-                  >
-                    <Text
-                      style={{ color: palette.textMuted }}
-                      className="font-sans text-sm"
-                    >
-                      Question{' '}
-                      <Text
-                        style={{ color: palette.textMuted }}
-                        className="font-mono text-xs"
-                      >
-                        {qIdx + 1}
-                      </Text>
-                    </Text>
-                    <Text
-                      style={{
-                        color: passed ? palette.onTrack : palette.atRisk,
-                      }}
-                      className="font-sans-medium text-sm"
-                    >
-                      {passed ? 'Correct' : 'Missed'}
-                    </Text>
-                  </View>
-                );
-              })}
-            </TactileCard>
-
-            <View className="flex-row gap-3 mt-7">
-              <Pressable
-                onPress={handleRetry}
-                style={({ pressed }) => ({
-                  backgroundColor: pressed ? palette.well : palette.elevated,
-                  borderWidth: 1,
-                  borderColor: palette.border,
-                  borderTopColor: pressed ? palette.border : palette.specular,
-                })}
-                className="flex-1 items-center justify-center py-3.5 rounded-xl"
+          <Animated.View entering={FadeIn.duration(200)}>
+            <TactileCard noPadding className="rounded-3xl p-7">
+              <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
+                Quiz complete
+              </Text>
+              <Text
+                style={{
+                  color:
+                    finalScorePct >= 80
+                      ? palette.onTrack
+                      : finalScorePct >= 60
+                        ? palette.bufferZone
+                        : palette.atRisk,
+                }}
+                className="font-mono-semibold text-5xl mt-2"
+              >
+                {`${finalScorePct}%`}
+              </Text>
+              <Text
+                style={{ color: palette.textMuted }}
+                className="font-sans text-sm mt-1"
               >
                 <Text
                   style={{ color: palette.textPrimary }}
-                  className="font-sans-medium text-sm"
+                  className="font-mono text-sm"
                 >
-                  Retry
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => router.back()}
-                style={accentKeycapStyle}
-                className="flex-1 items-center justify-center py-3.5 rounded-xl active:opacity-80"
-              >
+                  {correctCount}
+                </Text>{' '}
+                of{' '}
                 <Text
-                  style={{ color: palette.onAccent }}
-                  className="font-sans-semibold text-sm"
+                  style={{ color: palette.textPrimary }}
+                  className="font-mono text-sm"
                 >
-                  Done
-                </Text>
-              </Pressable>
-            </View>
-          </TactileCard>
+                  {questions.length}
+                </Text>{' '}
+                correct
+                {attempts.length > 0 ? ` · ${attempts.length} attempts` : ''}
+              </Text>
+
+              <TactileCard recessed noPadding className="mt-7 overflow-hidden">
+                {questions.map((q, qIdx) => {
+                  const passed = results[qIdx];
+                  return (
+                    <View
+                      key={q.id}
+                      style={{
+                        borderTopWidth: qIdx > 0 ? 1 : 0,
+                        borderTopColor: palette.hairline,
+                      }}
+                      className="flex-row items-center justify-between px-4 py-3"
+                    >
+                      <Text
+                        style={{ color: palette.textMuted }}
+                        className="font-sans text-sm"
+                      >
+                        Question{' '}
+                        <Text
+                          style={{ color: palette.textMuted }}
+                          className="font-mono text-xs"
+                        >
+                          {qIdx + 1}
+                        </Text>
+                      </Text>
+                      <Text
+                        style={{
+                          color: passed ? palette.onTrack : palette.atRisk,
+                        }}
+                        className="font-sans-medium text-sm"
+                      >
+                        {passed ? 'Correct' : 'Missed'}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </TactileCard>
+
+              <View className="flex-row gap-3 mt-7">
+                <TactilePressable
+                  onPress={handleRetry}
+                  scaleTo={0.97}
+                  style={{
+                    backgroundColor: palette.elevated,
+                    borderWidth: 1,
+                    borderColor: palette.border,
+                    borderTopColor: palette.specular,
+                  }}
+                  className="flex-1 items-center justify-center py-3.5 rounded-xl"
+                >
+                  <Text
+                    style={{ color: palette.textPrimary }}
+                    className="font-sans-medium text-sm"
+                  >
+                    Retry
+                  </Text>
+                </TactilePressable>
+                <TactilePressable
+                  onPress={() => router.back()}
+                  scaleTo={0.97}
+                  style={accentKeycapStyle}
+                  className="flex-1 items-center justify-center py-3.5 rounded-xl"
+                >
+                  <Text
+                    style={{ color: palette.onAccent }}
+                    className="font-sans-semibold text-sm"
+                  >
+                    Done
+                  </Text>
+                </TactilePressable>
+              </View>
+            </TactileCard>
+          </Animated.View>
         </ScrollView>
       ) : currentQuestion ? (
         <View className="flex-1">
@@ -373,110 +384,113 @@ export default function QuizRunnerScreen() {
             }}
             showsVerticalScrollIndicator={false}
           >
-            {/* Calm question text with breathing room */}
-            <Text
-              style={{ color: palette.textPrimary }}
-              className="font-sans-semibold text-[20px] leading-8 mb-7"
-            >
-              {currentQuestion.prompt}
-            </Text>
+            <Animated.View key={currentQuestion.id} entering={FadeIn.duration(180)}>
+              {/* Calm question text with breathing room */}
+              <Text
+                style={{ color: palette.textPrimary }}
+                className="font-sans-semibold text-[20px] leading-8 mb-7"
+              >
+                {currentQuestion.prompt}
+              </Text>
 
-            {/* Tactile hardware option blocks */}
-            <View className="gap-3">
-              {currentQuestion.options.map((opt, optIdx) => {
-                const isSelected = selectedIndex === optIdx;
-                const isOptionCorrect = optIdx === currentQuestion.correctIndex;
+              {/* Tactile hardware option blocks */}
+              <View className="gap-3">
+                {currentQuestion.options.map((opt, optIdx) => {
+                  const isSelected = selectedIndex === optIdx;
+                  const isOptionCorrect = optIdx === currentQuestion.correctIndex;
 
-                let letterColor: string = palette.textDim;
-                let answeredBg: string | null = null;
-                let answeredBorder: string | null = null;
+                  let letterColor: string = palette.textDim;
+                  let answeredBg: string | null = null;
+                  let answeredBorder: string | null = null;
 
-                if (hasAnswered) {
-                  if (isOptionCorrect) {
-                    answeredBg = isDark
-                      ? 'rgba(34, 197, 94, 0.14)'
-                      : 'rgba(22, 163, 74, 0.12)';
-                    answeredBorder = palette.onTrack;
-                    letterColor = palette.onTrack;
-                  } else if (isSelected) {
-                    answeredBg = isDark
-                      ? 'rgba(239, 68, 68, 0.14)'
-                      : 'rgba(220, 38, 38, 0.10)';
-                    answeredBorder = palette.atRisk;
-                    letterColor = palette.atRisk;
+                  if (hasAnswered) {
+                    if (isOptionCorrect) {
+                      answeredBg = isDark
+                        ? 'rgba(34, 197, 94, 0.14)'
+                        : 'rgba(22, 163, 74, 0.12)';
+                      answeredBorder = palette.onTrack;
+                      letterColor = palette.onTrack;
+                    } else if (isSelected) {
+                      answeredBg = isDark
+                        ? 'rgba(239, 68, 68, 0.14)'
+                        : 'rgba(220, 38, 38, 0.10)';
+                      answeredBorder = palette.atRisk;
+                      letterColor = palette.atRisk;
+                    }
                   }
-                }
 
-                return (
-                  <Pressable
-                    key={`${currentQuestion.id}-${optIdx}`}
-                    onPress={() => handleSelectOption(optIdx)}
-                    disabled={hasAnswered}
-                    style={({ pressed }) => ({
-                      backgroundColor:
-                        answeredBg ?? (pressed ? palette.elevated : palette.surface),
-                      borderWidth: 1,
-                      borderColor: answeredBorder ?? palette.border,
-                      borderTopColor:
-                        answeredBorder ?? (pressed ? palette.border : palette.specular),
-                      ...(isDark || answeredBg
-                        ? {}
-                        : {
-                            shadowColor: '#141619',
-                            shadowOpacity: pressed ? 0.02 : 0.06,
-                            shadowRadius: 6,
-                            shadowOffset: { width: 0, height: 2 },
-                            elevation: pressed ? 0 : 1,
-                          }),
-                    })}
-                    className="rounded-2xl px-5 py-4 flex-row items-center gap-4"
-                  >
-                    <Text
-                      style={{ color: letterColor }}
-                      className="font-mono-medium text-xs w-4"
+                  return (
+                    <TactilePressable
+                      key={`${currentQuestion.id}-${optIdx}`}
+                      onPress={() => handleSelectOption(optIdx)}
+                      disabled={hasAnswered}
+                      scaleTo={0.985}
+                      style={{
+                        backgroundColor: answeredBg ?? palette.surface,
+                        borderWidth: 1,
+                        borderColor: answeredBorder ?? palette.border,
+                        borderTopColor: answeredBorder ?? palette.specular,
+                        ...(isDark || answeredBg
+                          ? {}
+                          : {
+                              shadowColor: '#141619',
+                              shadowOpacity: 0.06,
+                              shadowRadius: 6,
+                              shadowOffset: { width: 0, height: 2 },
+                              elevation: 1,
+                            }),
+                      }}
+                      className="rounded-2xl px-5 py-4 flex-row items-center gap-4"
                     >
-                      {OPTION_LETTERS[optIdx] ?? String(optIdx + 1)}
-                    </Text>
+                      <Text
+                        style={{ color: letterColor }}
+                        className="font-mono-medium text-xs w-4"
+                      >
+                        {OPTION_LETTERS[optIdx] ?? String(optIdx + 1)}
+                      </Text>
 
+                      <Text
+                        style={{ color: palette.textPrimary }}
+                        className="flex-1 font-sans text-[15px] leading-6"
+                      >
+                        {opt}
+                      </Text>
+
+                      {hasAnswered && isOptionCorrect ? (
+                        <Check size={16} strokeWidth={2} color={palette.onTrack} />
+                      ) : null}
+                      {hasAnswered && isSelected && !isOptionCorrect ? (
+                        <X size={16} strokeWidth={2} color={palette.atRisk} />
+                      ) : null}
+                    </TactilePressable>
+                  );
+                })}
+              </View>
+
+              {/* Quiet explanation */}
+              {hasAnswered ? (
+                <Animated.View entering={FadeIn.duration(180)}>
+                  <TactileCard noPadding className="mt-7 px-5 py-4">
                     <Text
-                      style={{ color: palette.textPrimary }}
-                      className="flex-1 font-sans text-[15px] leading-6"
+                      style={{
+                        color: isCorrect ? palette.onTrack : palette.atRisk,
+                      }}
+                      className="font-sans-semibold text-sm mb-1"
                     >
-                      {opt}
+                      {isCorrect ? 'Correct' : 'Incorrect'}
                     </Text>
-
-                    {hasAnswered && isOptionCorrect ? (
-                      <Check size={16} strokeWidth={2} color={palette.onTrack} />
+                    {currentQuestion.explanation ? (
+                      <Text
+                        style={{ color: palette.textMuted }}
+                        className="font-sans text-sm leading-6"
+                      >
+                        {currentQuestion.explanation}
+                      </Text>
                     ) : null}
-                    {hasAnswered && isSelected && !isOptionCorrect ? (
-                      <X size={16} strokeWidth={2} color={palette.atRisk} />
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* Quiet explanation */}
-            {hasAnswered ? (
-              <TactileCard noPadding className="mt-7 px-5 py-4">
-                <Text
-                  style={{
-                    color: isCorrect ? palette.onTrack : palette.atRisk,
-                  }}
-                  className="font-sans-semibold text-sm mb-1"
-                >
-                  {isCorrect ? 'Correct' : 'Incorrect'}
-                </Text>
-                {currentQuestion.explanation ? (
-                  <Text
-                    style={{ color: palette.textMuted }}
-                    className="font-sans text-sm leading-6"
-                  >
-                    {currentQuestion.explanation}
-                  </Text>
-                ) : null}
-              </TactileCard>
-            ) : null}
+                  </TactileCard>
+                </Animated.View>
+              ) : null}
+            </Animated.View>
           </ScrollView>
 
           {/* Physical Signal Orange Next / Finish keycap */}
@@ -484,9 +498,10 @@ export default function QuizRunnerScreen() {
             style={{ paddingBottom: Math.max(insets.bottom, 16) }}
             className="px-6 pt-3"
           >
-            <Pressable
+            <TactilePressable
               onPress={handleNext}
               disabled={!hasAnswered}
+              scaleTo={0.98}
               style={
                 hasAnswered
                   ? accentKeycapStyle
@@ -497,7 +512,7 @@ export default function QuizRunnerScreen() {
                       opacity: 0.65,
                     }
               }
-              className="w-full py-4 rounded-xl items-center justify-center active:opacity-80"
+              className="w-full py-4 rounded-xl items-center justify-center"
             >
               <Text
                 style={{
@@ -507,10 +522,10 @@ export default function QuizRunnerScreen() {
               >
                 {index + 1 >= questions.length ? 'Finish' : 'Next'}
               </Text>
-            </Pressable>
+            </TactilePressable>
           </View>
         </View>
       ) : null}
-    </View>
+    </ChassisBackground>
   );
 }
