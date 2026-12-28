@@ -11,10 +11,20 @@ import {
   Plus,
   Upload,
 } from 'lucide-react-native';
+import { Rule } from '@/components/ui/Rule';
+import { SegmentSwitch } from '@/components/ui/SegmentSwitch';
+import { TactileCard } from '@/components/ui/TactileCard';
+import { LedDot } from '@/components/ui/LedDot';
 import { useAcademicStore } from '@/stores/useAcademicStore';
-import { colors } from '@/theme/tokens';
+import type { ThemeMode } from '@/theme/tokens';
+import { useTheme } from '@/theme/useTheme';
 
 type DataActionKey = 'export' | 'restore' | 'import_csv';
+
+const THEME_OPTIONS: readonly { value: ThemeMode; label: string }[] = [
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' },
+] as const;
 
 const LEAD_TIME_OPTIONS = [
   { key: '7d', minutes: 10080 },
@@ -35,9 +45,11 @@ const DATA_ROWS: {
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const { isDark, palette } = useTheme();
 
   const subjects = useAcademicStore((s) => s.subjects);
   const settings = useAcademicStore((s) => s.settings);
+  const setThemeMode = useAcademicStore((s) => s.setThemeMode);
   const updateTargetGwa = useAcademicStore((s) => s.updateTargetGwa);
   const toggleReminderOffset = useAcademicStore((s) => s.toggleReminderOffset);
   const exportBackup = useAcademicStore((s) => s.exportBackup);
@@ -88,7 +100,11 @@ export default function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-bg">
+    <SafeAreaView
+      edges={['top', 'bottom']}
+      style={{ backgroundColor: palette.background }}
+      className="flex-1"
+    >
       {/* Calm Back Header */}
       <View className="flex-row items-center px-6 pt-5 pb-4 gap-3.5">
         <Pressable
@@ -97,9 +113,12 @@ export default function SettingsScreen() {
           accessibilityLabel="Back"
           className="p-0.5 active:opacity-60"
         >
-          <ArrowLeft size={20} strokeWidth={1.75} color={colors.textPrimary} />
+          <ArrowLeft size={20} strokeWidth={1.75} color={palette.textPrimary} />
         </Pressable>
-        <Text className="font-sans-bold text-2xl text-text-primary tracking-tight">
+        <Text
+          style={{ color: palette.textPrimary }}
+          className="font-sans-bold text-2xl tracking-tight"
+        >
           Settings
         </Text>
       </View>
@@ -113,14 +132,35 @@ export default function SettingsScreen() {
         }}
       >
         <View className="gap-7">
+          {/* Appearance */}
+          <View>
+            <Text
+              style={{ color: palette.textMuted }}
+              className="font-sans-medium text-[13px] mb-2.5 px-1"
+            >
+              Appearance
+            </Text>
+            <SegmentSwitch
+              options={THEME_OPTIONS}
+              value={settings.themeMode}
+              onChange={setThemeMode}
+            />
+          </View>
+
           {/* Target */}
           <View>
-            <Text className="font-sans-medium text-[13px] text-text-muted mb-2.5 px-1">
+            <Text
+              style={{ color: palette.textMuted }}
+              className="font-sans-medium text-[13px] mb-2.5 px-1"
+            >
               Target
             </Text>
-            <View className="bg-[#13171E] rounded-2xl px-5">
+            <TactileCard noPadding className="px-5">
               <View className="flex-row items-center justify-between py-3.5">
-                <Text className="font-sans-medium text-[15px] text-text-primary">
+                <Text
+                  style={{ color: palette.textPrimary }}
+                  className="font-sans-medium text-[15px]"
+                >
                   Cumulative GWA
                 </Text>
 
@@ -128,51 +168,86 @@ export default function SettingsScreen() {
                   <Pressable
                     onPress={() => updateTargetGwa(settings.targetCumGwa - 0.05)}
                     accessibilityLabel="Decrease target GWA"
-                    className="w-8 h-8 rounded-lg bg-[#1B212C] items-center justify-center active:bg-white/10"
+                    style={{
+                      backgroundColor: isDark ? palette.elevated : palette.well,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      borderTopColor: isDark ? palette.specular : palette.border,
+                    }}
+                    className="w-8 h-8 rounded-lg items-center justify-center active:opacity-70"
                   >
-                    <Minus size={13} strokeWidth={2} color={colors.textPrimary} />
+                    <Minus size={13} strokeWidth={2} color={palette.textPrimary} />
                   </Pressable>
-                  <Text className="w-11 text-center font-mono-semibold text-[15px] text-accent">
+                  <Text
+                    style={{
+                      color: palette.accent,
+                      fontVariant: ['tabular-nums'],
+                    }}
+                    className="w-11 text-center font-mono-semibold text-[15px]"
+                  >
                     {settings.targetCumGwa.toFixed(2)}
                   </Text>
                   <Pressable
                     onPress={() => updateTargetGwa(settings.targetCumGwa + 0.05)}
                     accessibilityLabel="Increase target GWA"
-                    className="w-8 h-8 rounded-lg bg-[#1B212C] items-center justify-center active:bg-white/10"
+                    style={{
+                      backgroundColor: isDark ? palette.elevated : palette.well,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      borderTopColor: isDark ? palette.specular : palette.border,
+                    }}
+                    className="w-8 h-8 rounded-lg items-center justify-center active:opacity-70"
                   >
-                    <Plus size={13} strokeWidth={2} color={colors.textPrimary} />
+                    <Plus size={13} strokeWidth={2} color={palette.textPrimary} />
                   </Pressable>
                 </View>
               </View>
 
-              <View className="h-[1px] bg-white/[0.04]" />
+              <Rule />
 
               <View className="flex-row items-center justify-between py-4">
-                <Text className="font-sans-medium text-[15px] text-text-primary">
+                <Text
+                  style={{ color: palette.textPrimary }}
+                  className="font-sans-medium text-[15px]"
+                >
                   Scale
                 </Text>
-                <Text className="font-mono-medium text-sm text-text-primary">
+                <Text
+                  style={{
+                    color: palette.textPrimary,
+                    fontVariant: ['tabular-nums'],
+                  }}
+                  className="font-mono-medium text-sm"
+                >
                   1.0–5.0
                 </Text>
               </View>
 
-              <View className="h-[1px] bg-white/[0.04]" />
+              <Rule />
 
               <View className="flex-row items-center justify-between py-4">
-                <Text className="font-sans-medium text-[15px] text-text-primary">
+                <Text
+                  style={{ color: palette.textPrimary }}
+                  className="font-sans-medium text-[15px]"
+                >
                   NSTP
                 </Text>
-                <Text className="font-sans text-sm text-text-muted">NSTP excluded</Text>
+                <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
+                  NSTP excluded
+                </Text>
               </View>
-            </View>
+            </TactileCard>
           </View>
 
           {/* Reminders */}
           <View>
-            <Text className="font-sans-medium text-[13px] text-text-muted mb-2.5 px-1">
+            <Text
+              style={{ color: palette.textMuted }}
+              className="font-sans-medium text-[13px] mb-2.5 px-1"
+            >
               Reminders
             </Text>
-            <View className="bg-[#13171E] rounded-2xl p-2 flex-row gap-2">
+            <TactileCard recessed noPadding className="p-1.5 flex-row gap-1.5">
               {LEAD_TIME_OPTIONS.map((opt) => {
                 const active = settings.reminderOffsetsMinutes.includes(opt.minutes);
                 return (
@@ -180,15 +255,35 @@ export default function SettingsScreen() {
                     key={opt.key}
                     onPress={() => void toggleReminderOffset(opt.minutes)}
                     accessibilityLabel={`Toggle ${opt.key} reminder`}
-                    className={`flex-1 py-3.5 rounded-xl items-center justify-center ${
-                      active ? 'bg-[#1E2532]' : 'bg-transparent'
-                    }`}
+                    style={
+                      active
+                        ? {
+                            backgroundColor: isDark ? palette.elevated : palette.surface,
+                            borderWidth: 1,
+                            borderColor: palette.border,
+                            borderTopColor: palette.specular,
+                            ...(isDark
+                              ? {}
+                              : {
+                                  shadowColor: '#141619',
+                                  shadowOpacity: 0.07,
+                                  shadowRadius: 4,
+                                  shadowOffset: { width: 0, height: 1 },
+                                  elevation: 1,
+                                }),
+                          }
+                        : { borderWidth: 1, borderColor: 'transparent' }
+                    }
+                    className="flex-1 py-3 rounded-xl flex-row items-center justify-center gap-1.5 active:opacity-80"
                   >
+                    {active ? <LedDot color={palette.accent} size={4} /> : null}
                     <Text
+                      style={{
+                        color: active ? palette.accent : palette.textMuted,
+                        fontVariant: ['tabular-nums'],
+                      }}
                       className={`text-sm ${
-                        active
-                          ? 'font-mono-semibold text-accent'
-                          : 'font-mono-medium text-text-muted'
+                        active ? 'font-mono-semibold' : 'font-mono-medium'
                       }`}
                     >
                       {opt.key}
@@ -196,15 +291,18 @@ export default function SettingsScreen() {
                   </Pressable>
                 );
               })}
-            </View>
+            </TactileCard>
           </View>
 
           {/* Data */}
           <View>
-            <Text className="font-sans-medium text-[13px] text-text-muted mb-2.5 px-1">
+            <Text
+              style={{ color: palette.textMuted }}
+              className="font-sans-medium text-[13px] mb-2.5 px-1"
+            >
               Data
             </Text>
-            <View className="bg-[#13171E] rounded-2xl px-5">
+            <TactileCard noPadding className="px-5">
               {DATA_ROWS.map((row, idx) => {
                 const Icon = row.Icon;
                 const isSelected = actionStatus?.key === row.key;
@@ -220,34 +318,43 @@ export default function SettingsScreen() {
                         <Icon
                           size={17}
                           strokeWidth={1.75}
-                          color={isSelected ? colors.accent : colors.textMuted}
+                          color={isSelected ? palette.accent : palette.textMuted}
                         />
-                        <Text className="font-sans-medium text-[15px] text-text-primary">
+                        <Text
+                          style={{ color: palette.textPrimary }}
+                          className="font-sans-medium text-[15px]"
+                        >
                           {row.label}
                         </Text>
                       </View>
 
                       {isSelected && actionStatus ? (
-                        <Text className="font-sans-medium text-xs text-accent">
+                        <Text
+                          style={{ color: palette.accent }}
+                          className="font-sans-medium text-xs"
+                        >
                           {actionStatus.message}
                         </Text>
                       ) : (
                         <ChevronRight
                           size={16}
                           strokeWidth={1.75}
-                          color={colors.textDim}
+                          color={palette.textDim}
                         />
                       )}
                     </Pressable>
-                    {isLast ? null : <View className="h-[1px] bg-white/[0.04]" />}
+                    {isLast ? null : <Rule />}
                   </View>
                 );
               })}
-            </View>
+            </TactileCard>
           </View>
 
           {/* Quiet Footer */}
-          <Text className="font-sans text-xs text-text-dim text-center pt-2">
+          <Text
+            style={{ color: palette.textDim }}
+            className="font-sans text-xs text-center pt-2"
+          >
             {`BS CpE 2018–2019 · ${unitTotals.gwaUnits.toFixed(0)}u GWA · ${unitTotals.nstpUnits.toFixed(0)}u NSTP · v1.0.0`}
           </Text>
         </View>

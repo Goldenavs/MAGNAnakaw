@@ -3,10 +3,12 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { type Href, useRouter } from 'expo-router';
 import { Bell, BellOff, Check, Plus, Settings, Trash2 } from 'lucide-react-native';
+import { LedDot } from '@/components/ui/LedDot';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SegmentSwitch } from '@/components/ui/SegmentSwitch';
+import { TactileCard } from '@/components/ui/TactileCard';
 import { selectEventCollisions, useAcademicStore } from '@/stores/useAcademicStore';
-import { colors } from '@/theme/tokens';
+import { useTheme } from '@/theme/useTheme';
 
 type RadarTab = 'exams' | 'timetable' | 'mistakes';
 type DayKey = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
@@ -44,6 +46,7 @@ function formatCountdown(iso: string): string {
 
 export default function RadarScreen() {
   const router = useRouter();
+  const { isDark, palette } = useTheme();
 
   const subjects = useAcademicStore((s) => s.subjects);
   const academicEvents = useAcademicStore((s) => s.academicEvents);
@@ -118,7 +121,11 @@ export default function RadarScreen() {
   const firstCollision = collisions[0] ?? null;
 
   return (
-    <SafeAreaView edges={['top']} className="flex-1 bg-bg">
+    <SafeAreaView
+      edges={['top']}
+      style={{ backgroundColor: palette.background }}
+      className="flex-1"
+    >
       <ScreenHeader
         title="Radar"
         right={
@@ -128,7 +135,7 @@ export default function RadarScreen() {
             accessibilityLabel="Settings"
             className="p-1 active:opacity-60"
           >
-            <Settings size={19} strokeWidth={1.75} color={colors.textMuted} />
+            <Settings size={19} strokeWidth={1.75} color={palette.textMuted} />
           </Pressable>
         }
       />
@@ -144,56 +151,80 @@ export default function RadarScreen() {
         >
           {/* Subtle Collision Alert */}
           {firstCollision ? (
-            <View className="bg-[#EF4444]/10 rounded-2xl px-4 py-3.5 mb-6 flex-row items-center gap-2.5">
-              <View className="w-1.5 h-1.5 rounded-full bg-status-at-risk" />
-              <Text className="font-sans-medium text-[13px] text-[#FCA5A5]">
+            <TactileCard
+              recessed
+              noPadding
+              style={{
+                backgroundColor: isDark ? 'rgba(239,68,68,0.10)' : 'rgba(220,38,38,0.08)',
+                borderColor: isDark ? 'rgba(239,68,68,0.26)' : 'rgba(220,38,38,0.24)',
+              }}
+              className="px-4 py-3.5 mb-6 flex-row items-center gap-2.5"
+            >
+              <LedDot color={palette.atRisk} size={6} />
+              <Text
+                style={{ color: palette.atRisk }}
+                className="font-sans-medium text-[13px]"
+              >
                 {`${firstCollision.count} heavy · ${formatShortDate(firstCollision.startDate)}–${formatShortDate(firstCollision.endDate)}`}
               </Text>
-            </View>
+            </TactileCard>
           ) : null}
 
           {/* Exam Rows */}
           {academicEvents.length === 0 ? (
             <Pressable
               onPress={() => router.push('/quick-log?mode=exam' as Href)}
-              className="bg-[#13171E] rounded-2xl px-5 py-6 active:bg-[#1B212C]"
+              className="active:opacity-80"
             >
-              <Text className="font-sans text-sm text-text-muted">
-                No exams or deadlines scheduled
-              </Text>
-              <Text className="font-sans text-xs text-text-dim mt-1">
-                Tap to add an exam with reminders
-              </Text>
+              <TactileCard noPadding className="px-5 py-6">
+                <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
+                  No exams or deadlines scheduled
+                </Text>
+                <Text
+                  style={{ color: palette.textDim }}
+                  className="font-sans text-xs mt-1"
+                >
+                  Tap to add an exam with reminders
+                </Text>
+              </TactileCard>
             </Pressable>
           ) : (
             <View className="gap-3">
               {academicEvents.map((ev) => {
                 const subj = subjectById.get(ev.subjectId);
                 return (
-                  <View
+                  <TactileCard
                     key={ev.id}
-                    className="bg-[#13171E] rounded-2xl px-5 py-4 flex-row items-center justify-between gap-4"
+                    noPadding
+                    className="px-5 py-4 flex-row items-center justify-between gap-4"
                   >
                     <View className="flex-1 flex-row items-center gap-3.5">
-                      <View
-                        style={{ backgroundColor: subj?.colorHex ?? colors.accent }}
-                        className="w-1.5 h-1.5 rounded-full"
-                      />
+                      <LedDot color={subj?.colorHex ?? palette.accent} size={6} />
                       <View className="flex-1">
                         <Text
                           numberOfLines={1}
-                          className="font-sans-semibold text-[15px] text-text-primary"
+                          style={{ color: palette.textPrimary }}
+                          className="font-sans-semibold text-[15px]"
                         >
                           {ev.title}
                         </Text>
-                        <Text className="font-sans text-[13px] text-text-muted mt-0.5">
+                        <Text
+                          style={{ color: palette.textMuted }}
+                          className="font-sans text-[13px] mt-0.5"
+                        >
                           {`${subj?.code ?? 'Course'} · ${formatShortDate(ev.dueAt)}`}
                         </Text>
                       </View>
                     </View>
 
                     <View className="flex-row items-center gap-3.5">
-                      <Text className="font-mono-medium text-[13px] text-text-primary">
+                      <Text
+                        style={{
+                          color: palette.textPrimary,
+                          fontVariant: ['tabular-nums'],
+                        }}
+                        className="font-mono-medium text-[13px]"
+                      >
                         {formatCountdown(ev.dueAt)}
                       </Text>
                       <Pressable
@@ -203,13 +234,13 @@ export default function RadarScreen() {
                         className="p-0.5 active:opacity-60"
                       >
                         {ev.reminderEnabled ? (
-                          <Bell size={16} strokeWidth={1.75} color={colors.accent} />
+                          <Bell size={16} strokeWidth={1.75} color={palette.accent} />
                         ) : (
-                          <BellOff size={16} strokeWidth={1.75} color={colors.textDim} />
+                          <BellOff size={16} strokeWidth={1.75} color={palette.textDim} />
                         )}
                       </Pressable>
                     </View>
-                  </View>
+                  </TactileCard>
                 );
               })}
             </View>
@@ -231,10 +262,9 @@ export default function RadarScreen() {
                   className="py-1 px-1.5 active:opacity-70"
                 >
                   <Text
+                    style={{ color: active ? palette.accent : palette.textMuted }}
                     className={`text-sm ${
-                      active
-                        ? 'font-sans-semibold text-accent'
-                        : 'font-sans-medium text-text-muted'
+                      active ? 'font-sans-semibold' : 'font-sans-medium'
                     }`}
                   >
                     {day.key}
@@ -254,13 +284,18 @@ export default function RadarScreen() {
                 hitSlop={8}
                 className="flex-row items-center gap-1 py-1 active:opacity-70"
               >
-                <Plus size={14} strokeWidth={2} color={colors.accent} />
-                <Text className="font-sans-medium text-xs text-accent">Add class</Text>
+                <Plus size={14} strokeWidth={2} color={palette.accent} />
+                <Text
+                  style={{ color: palette.accent }}
+                  className="font-sans-medium text-xs"
+                >
+                  Add class
+                </Text>
               </Pressable>
             </View>
 
             {slotFormOpen ? (
-              <View className="bg-[#13171E] rounded-2xl p-4 mb-4 gap-3">
+              <TactileCard className="mb-4 gap-3">
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -275,10 +310,9 @@ export default function RadarScreen() {
                         className="py-1"
                       >
                         <Text
+                          style={{ color: active ? palette.accent : palette.textMuted }}
                           className={`text-xs ${
-                            active
-                              ? 'font-sans-semibold text-accent'
-                              : 'font-sans-medium text-text-muted'
+                            active ? 'font-sans-semibold' : 'font-sans-medium'
                           }`}
                         >
                           {subj.code}
@@ -293,15 +327,27 @@ export default function RadarScreen() {
                     value={slotStart}
                     onChangeText={setSlotStart}
                     placeholder="08:30"
-                    placeholderTextColor={colors.textDim}
-                    className="flex-1 bg-[#1B212C] rounded-xl px-3 py-2 font-mono text-xs text-text-primary"
+                    placeholderTextColor={palette.textDim}
+                    style={{
+                      backgroundColor: palette.well,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      color: palette.textPrimary,
+                    }}
+                    className="flex-1 rounded-xl px-3 py-2 font-mono text-xs"
                   />
                   <TextInput
                     value={slotEnd}
                     onChangeText={setSlotEnd}
                     placeholder="10:00"
-                    placeholderTextColor={colors.textDim}
-                    className="flex-1 bg-[#1B212C] rounded-xl px-3 py-2 font-mono text-xs text-text-primary"
+                    placeholderTextColor={palette.textDim}
+                    style={{
+                      backgroundColor: palette.well,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      color: palette.textPrimary,
+                    }}
+                    className="flex-1 rounded-xl px-3 py-2 font-mono text-xs"
                   />
                 </View>
 
@@ -310,61 +356,90 @@ export default function RadarScreen() {
                     value={slotRoom}
                     onChangeText={setSlotRoom}
                     placeholder="Room"
-                    placeholderTextColor={colors.textDim}
-                    className="flex-1 bg-[#1B212C] rounded-xl px-3 py-2 font-sans text-xs text-text-primary"
+                    placeholderTextColor={palette.textDim}
+                    style={{
+                      backgroundColor: palette.well,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      color: palette.textPrimary,
+                    }}
+                    className="flex-1 rounded-xl px-3 py-2 font-sans text-xs"
                   />
                   <TextInput
                     value={slotProf}
                     onChangeText={setSlotProf}
                     placeholder="Professor"
-                    placeholderTextColor={colors.textDim}
-                    className="flex-1 bg-[#1B212C] rounded-xl px-3 py-2 font-sans text-xs text-text-primary"
+                    placeholderTextColor={palette.textDim}
+                    style={{
+                      backgroundColor: palette.well,
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      color: palette.textPrimary,
+                    }}
+                    className="flex-1 rounded-xl px-3 py-2 font-sans text-xs"
                   />
                 </View>
 
-                <View className="flex-row justify-end gap-4 pt-1">
+                <View className="flex-row justify-end items-center gap-4 pt-1">
                   <Pressable onPress={() => setSlotFormOpen(false)} hitSlop={8}>
-                    <Text className="font-sans text-xs text-text-dim">Cancel</Text>
+                    <Text
+                      style={{ color: palette.textDim }}
+                      className="font-sans text-xs"
+                    >
+                      Cancel
+                    </Text>
                   </Pressable>
                   <Pressable
                     onPress={handleAddSlot}
-                    className="px-4 py-2 rounded-xl bg-accent active:opacity-85"
+                    style={{
+                      backgroundColor: palette.accent,
+                      borderTopWidth: 1,
+                      borderTopColor: 'rgba(255,255,255,0.28)',
+                    }}
+                    className="px-4 py-2 rounded-xl active:opacity-80"
                   >
-                    <Text className="font-sans-semibold text-xs text-bg">Save</Text>
+                    <Text
+                      style={{ color: palette.onAccent }}
+                      className="font-sans-semibold text-xs"
+                    >
+                      Save
+                    </Text>
                   </Pressable>
                 </View>
-              </View>
+              </TactileCard>
             ) : null}
 
             {daySlots.length === 0 ? (
-              <View className="bg-[#13171E] rounded-2xl px-5 py-6">
-                <Text className="font-sans text-sm text-text-muted">
+              <TactileCard noPadding className="px-5 py-6">
+                <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
                   No classes scheduled for this day.
                 </Text>
-              </View>
+              </TactileCard>
             ) : (
               <View className="gap-3">
                 {daySlots.map((slot) => {
                   const subj = subjectById.get(slot.subjectId);
                   return (
-                    <View key={slot.id} className="bg-[#13171E] rounded-2xl px-5 py-4">
+                    <TactileCard key={slot.id} noPadding className="px-5 py-4">
                       <View className="flex-row items-center justify-between gap-3">
                         <View className="flex-1 flex-row items-center gap-3">
-                          <View
-                            style={{
-                              backgroundColor: subj?.colorHex ?? colors.accent,
-                            }}
-                            className="w-1.5 h-1.5 rounded-full"
-                          />
+                          <LedDot color={subj?.colorHex ?? palette.accent} size={6} />
                           <Text
                             numberOfLines={1}
-                            className="flex-1 font-sans-semibold text-[15px] text-text-primary"
+                            style={{ color: palette.textPrimary }}
+                            className="flex-1 font-sans-semibold text-[15px]"
                           >
                             {subj?.name ?? 'Class'}
                           </Text>
                         </View>
                         <View className="flex-row items-center gap-2.5">
-                          <Text className="font-mono-medium text-xs text-text-muted">
+                          <Text
+                            style={{
+                              color: palette.textMuted,
+                              fontVariant: ['tabular-nums'],
+                            }}
+                            className="font-mono-medium text-xs"
+                          >
                             {`${slot.startTime}–${slot.endTime}`}
                           </Text>
                           <Pressable
@@ -373,15 +448,22 @@ export default function RadarScreen() {
                             accessibilityLabel="Delete schedule slot"
                             className="p-0.5 active:opacity-60"
                           >
-                            <Trash2 size={13} strokeWidth={1.75} color={colors.textDim} />
+                            <Trash2
+                              size={13}
+                              strokeWidth={1.75}
+                              color={palette.textDim}
+                            />
                           </Pressable>
                         </View>
                       </View>
 
-                      <Text className="font-sans text-[13px] text-text-muted mt-1.5 pl-4">
+                      <Text
+                        style={{ color: palette.textMuted }}
+                        className="font-sans text-[13px] mt-1.5 pl-6"
+                      >
                         {`${slot.room} · ${slot.professor}`}
                       </Text>
-                    </View>
+                    </TactileCard>
                   );
                 })}
               </View>
@@ -409,10 +491,9 @@ export default function RadarScreen() {
                     className="py-1 active:opacity-70"
                   >
                     <Text
+                      style={{ color: active ? palette.accent : palette.textMuted }}
                       className={`text-sm ${
-                        active
-                          ? 'font-sans-semibold text-accent'
-                          : 'font-sans-medium text-text-muted'
+                        active ? 'font-sans-semibold' : 'font-sans-medium'
                       }`}
                     >
                       {code}
@@ -428,13 +509,13 @@ export default function RadarScreen() {
             contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
           >
             {filteredMistakes.length === 0 ? (
-              <View className="bg-[#13171E] rounded-2xl px-5 py-6">
-                <Text className="font-sans text-sm text-text-muted">
+              <TactileCard noPadding className="px-5 py-6">
+                <Text style={{ color: palette.textMuted }} className="font-sans text-sm">
                   {selectedSubject === 'All'
                     ? 'No mistakes logged yet.'
                     : `No mistakes logged for ${selectedSubject}.`}
                 </Text>
-              </View>
+              </TactileCard>
             ) : (
               <View className="gap-3">
                 {filteredMistakes.map((mistake) => {
@@ -443,48 +524,72 @@ export default function RadarScreen() {
                     <Pressable
                       key={mistake.id}
                       onPress={() => toggleMistakeResolved(mistake.id)}
-                      className="bg-[#13171E] rounded-2xl px-5 py-4 flex-row items-center justify-between gap-4 active:bg-[#1B212C]"
+                      className="active:opacity-80"
                     >
-                      <View className="flex-1 flex-row items-start gap-3.5">
+                      <TactileCard
+                        noPadding
+                        className="px-5 py-4 flex-row items-center justify-between gap-4"
+                      >
+                        <View className="flex-1 flex-row items-start gap-3.5">
+                          <LedDot
+                            color={subj?.colorHex ?? palette.accent}
+                            size={6}
+                            halo={!mistake.resolved}
+                            style={{
+                              marginTop: mistake.resolved ? 7 : 4,
+                              opacity: mistake.resolved ? 0.35 : 1,
+                            }}
+                          />
+                          <View className="flex-1">
+                            <Text
+                              numberOfLines={1}
+                              style={{
+                                color: mistake.resolved
+                                  ? palette.textDim
+                                  : palette.textPrimary,
+                              }}
+                              className={`font-sans-medium text-[15px] ${
+                                mistake.resolved ? 'line-through' : ''
+                              }`}
+                            >
+                              {mistake.title}
+                            </Text>
+                            <Text
+                              style={{
+                                color: mistake.resolved
+                                  ? palette.textDim
+                                  : palette.textMuted,
+                              }}
+                              className="font-sans text-[13px] mt-1"
+                            >
+                              {`${subj?.code ?? 'Course'} · ${mistake.errorTag}`}
+                            </Text>
+                          </View>
+                        </View>
+
                         <View
                           style={{
-                            backgroundColor: subj?.colorHex ?? colors.accent,
-                            opacity: mistake.resolved ? 0.3 : 1,
+                            backgroundColor: mistake.resolved
+                              ? isDark
+                                ? 'rgba(34,197,94,0.16)'
+                                : 'rgba(22,163,74,0.14)'
+                              : palette.well,
+                            borderWidth: 1,
+                            borderColor: mistake.resolved
+                              ? isDark
+                                ? 'rgba(34,197,94,0.32)'
+                                : 'rgba(22,163,74,0.30)'
+                              : palette.border,
                           }}
-                          className="w-1.5 h-1.5 rounded-full mt-2"
-                        />
-                        <View className="flex-1">
-                          <Text
-                            numberOfLines={1}
-                            className={`font-sans-medium text-[15px] ${
-                              mistake.resolved
-                                ? 'line-through text-text-dim'
-                                : 'text-text-primary'
-                            }`}
-                          >
-                            {mistake.title}
-                          </Text>
-                          <Text
-                            className={`font-sans text-[13px] mt-1 ${
-                              mistake.resolved ? 'text-text-dim' : 'text-text-muted'
-                            }`}
-                          >
-                            {`${subj?.code ?? 'Course'} · ${mistake.errorTag}`}
-                          </Text>
+                          className="w-6 h-6 rounded-full items-center justify-center"
+                        >
+                          <Check
+                            size={13}
+                            strokeWidth={2.25}
+                            color={mistake.resolved ? palette.onTrack : palette.textDim}
+                          />
                         </View>
-                      </View>
-
-                      <View
-                        className={`w-6 h-6 rounded-full items-center justify-center ${
-                          mistake.resolved ? 'bg-[#22C55E]/15' : 'bg-[#1B212C]'
-                        }`}
-                      >
-                        <Check
-                          size={13}
-                          strokeWidth={2.25}
-                          color={mistake.resolved ? colors.onTrack : colors.textDim}
-                        />
-                      </View>
+                      </TactileCard>
                     </Pressable>
                   );
                 })}
