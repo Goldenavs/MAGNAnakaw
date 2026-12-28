@@ -9,13 +9,16 @@ import {
   Text,
   TextInput,
   View,
+  type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { EffortLevel, Subject } from '@/db';
+import { LedDot } from '@/components/ui/LedDot';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SegmentSwitch } from '@/components/ui/SegmentSwitch';
+import { TactileCard } from '@/components/ui/TactileCard';
 import { useAcademicStore } from '@/stores/useAcademicStore';
-import { colors } from '@/theme/tokens';
+import { useTheme } from '@/theme/useTheme';
 
 type LogMode = 'score' | 'exam' | 'mistake';
 type MistakeSource = 'Quiz' | 'Exam' | 'Practice';
@@ -58,6 +61,7 @@ function parseExamDueAt(input: string): string {
 
 export default function QuickLogModal() {
   const router = useRouter();
+  const { isDark, palette } = useTheme();
   const params = useLocalSearchParams<{ mode?: string; subject?: string }>();
 
   const subjects = useAcademicStore((s) => s.subjects);
@@ -93,6 +97,51 @@ export default function QuickLogModal() {
   const [mistakeSource, setMistakeSource] = useState<MistakeSource>('Quiz');
   const [errorTag, setErrorTag] = useState<ErrorTag>('Careless');
   const [mistakeSummary, setMistakeSummary] = useState('');
+
+  const keycapInactiveStyle: ViewStyle = {
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
+    borderTopColor: palette.specular,
+    ...(isDark
+      ? {}
+      : {
+          shadowColor: '#141619',
+          shadowOpacity: 0.04,
+          shadowRadius: 4,
+          shadowOffset: { width: 0, height: 2 },
+          elevation: 1,
+        }),
+  };
+
+  const keycapActiveStyle: ViewStyle = {
+    backgroundColor: palette.elevated,
+    borderWidth: 1,
+    borderColor: palette.accent,
+    borderTopColor: palette.accent,
+  };
+
+  const inputWellStyle: ViewStyle = {
+    backgroundColor: palette.well,
+    borderWidth: 1,
+    borderColor: palette.border,
+  };
+
+  const switchThumbStyle: ViewStyle = {
+    backgroundColor: isDark ? palette.elevated : palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
+    borderTopColor: palette.specular,
+    ...(isDark
+      ? {}
+      : {
+          shadowColor: '#141619',
+          shadowOpacity: 0.07,
+          shadowRadius: 3,
+          shadowOffset: { width: 0, height: 1 },
+          elevation: 1,
+        }),
+  };
 
   const selectedSubject = useMemo(() => {
     if (subjectId !== null) {
@@ -200,7 +249,11 @@ export default function QuickLogModal() {
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-bg">
+    <SafeAreaView
+      edges={['top', 'bottom']}
+      style={{ backgroundColor: palette.background }}
+      className="flex-1"
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         className="flex-1"
@@ -212,9 +265,10 @@ export default function QuickLogModal() {
               onPress={() => router.back()}
               hitSlop={12}
               accessibilityLabel="Close"
-              className="p-1 active:opacity-60"
+              style={keycapInactiveStyle}
+              className="w-9 h-9 rounded-xl items-center justify-center active:opacity-75"
             >
-              <X size={20} strokeWidth={1.75} color={colors.textMuted} />
+              <X size={17} strokeWidth={1.75} color={palette.textMuted} />
             </Pressable>
           }
         />
@@ -242,7 +296,7 @@ export default function QuickLogModal() {
           }}
         >
           <View className="gap-6">
-            {/* 3x2 Borderless Subject Selector */}
+            {/* 3x2 Physical Keycap Subject Grid */}
             <View className="gap-2">
               {subjectGridRows.map((row, rowIdx) => (
                 <View key={rowIdx} className="flex-row gap-2">
@@ -252,19 +306,16 @@ export default function QuickLogModal() {
                       <Pressable
                         key={subject.id}
                         onPress={() => setSubjectId(subject.id)}
-                        className={`flex-1 rounded-xl px-3 py-3 flex-row items-center justify-center gap-2 ${
-                          active ? 'bg-[#1E2532]' : 'bg-[#13171E] active:bg-[#1B212C]'
-                        }`}
+                        style={active ? keycapActiveStyle : keycapInactiveStyle}
+                        className="flex-1 rounded-xl px-3 py-3 flex-row items-center justify-center gap-1.5 active:opacity-75"
                       >
-                        <View
-                          style={{ backgroundColor: subject.colorHex }}
-                          className="w-1.5 h-1.5 rounded-full"
-                        />
+                        <LedDot color={subject.colorHex} size={5} halo={active} />
                         <Text
                           numberOfLines={1}
-                          className={`font-sans-medium text-xs ${
-                            active ? 'text-accent' : 'text-text-muted'
-                          }`}
+                          style={{
+                            color: active ? palette.accent : palette.textMuted,
+                          }}
+                          className="font-sans-medium text-xs"
                         >
                           {subject.code}
                         </Text>
@@ -282,8 +333,9 @@ export default function QuickLogModal() {
                   value={scoreTitle}
                   onChangeText={setScoreTitle}
                   placeholder="Assessment title"
-                  placeholderTextColor={colors.textDim}
-                  className="bg-[#13171E] rounded-xl px-4 py-3.5 font-sans text-[15px] text-text-primary"
+                  placeholderTextColor={palette.textDim}
+                  style={[inputWellStyle, { color: palette.textPrimary }]}
+                  className="rounded-xl px-4 py-3.5 font-sans text-[15px]"
                 />
 
                 <View className="gap-2">
@@ -292,66 +344,82 @@ export default function QuickLogModal() {
                       value={earned}
                       onChangeText={setEarned}
                       placeholder="Earned"
-                      placeholderTextColor={colors.textDim}
+                      placeholderTextColor={palette.textDim}
                       keyboardType="decimal-pad"
-                      style={{ fontVariant: ['tabular-nums'] }}
-                      className="flex-1 bg-[#13171E] rounded-xl px-4 py-3.5 font-mono-medium text-[15px] text-text-primary"
+                      style={[
+                        inputWellStyle,
+                        { color: palette.textPrimary, fontVariant: ['tabular-nums'] },
+                      ]}
+                      className="flex-1 rounded-xl px-4 py-3.5 font-mono-medium text-[15px]"
                     />
                     <TextInput
                       value={maxScore}
                       onChangeText={setMaxScore}
                       placeholder="Max"
-                      placeholderTextColor={colors.textDim}
+                      placeholderTextColor={palette.textDim}
                       keyboardType="decimal-pad"
-                      style={{ fontVariant: ['tabular-nums'] }}
-                      className="flex-1 bg-[#13171E] rounded-xl px-4 py-3.5 font-mono-medium text-[15px] text-text-primary"
+                      style={[
+                        inputWellStyle,
+                        { color: palette.textPrimary, fontVariant: ['tabular-nums'] },
+                      ]}
+                      className="flex-1 rounded-xl px-4 py-3.5 font-mono-medium text-[15px]"
                     />
                   </View>
                   {computedPct !== null ? (
                     <Text
-                      style={{ fontVariant: ['tabular-nums'] }}
-                      className="font-mono-medium text-xs text-accent px-1"
+                      style={{ color: palette.accent, fontVariant: ['tabular-nums'] }}
+                      className="font-mono-medium text-xs px-1"
                     >
                       {`${computedPct.toFixed(1)}%`}
                     </Text>
                   ) : null}
                 </View>
 
-                <View className="bg-[#13171E] rounded-2xl overflow-hidden">
+                <TactileCard noPadding className="overflow-hidden">
                   {categories.map((cat, idx) => {
                     const active = cat.id === activeComponentId;
                     return (
                       <View key={cat.id}>
                         <Pressable
                           onPress={() => setSelectedComponentId(cat.id)}
-                          className={`flex-row items-center justify-between px-4 py-3.5 ${
-                            active ? 'bg-[#1E2532]' : 'active:bg-[#1B212C]'
-                          }`}
+                          style={{
+                            backgroundColor: active
+                              ? isDark
+                                ? palette.elevated
+                                : palette.well
+                              : 'transparent',
+                          }}
+                          className="flex-row items-center justify-between px-4 py-3.5 active:opacity-75"
                         >
                           <Text
                             numberOfLines={1}
-                            className={`font-sans-medium text-sm flex-1 pr-3 ${
-                              active ? 'text-accent' : 'text-text-muted'
-                            }`}
+                            style={{
+                              color: active ? palette.accent : palette.textMuted,
+                            }}
+                            className="font-sans-medium text-sm flex-1 pr-3"
                           >
                             {cat.name}
                           </Text>
                           <Text
-                            style={{ fontVariant: ['tabular-nums'] }}
-                            className={`font-mono text-xs ${
-                              active ? 'text-accent' : 'text-text-dim'
-                            }`}
+                            style={{
+                              color: active ? palette.accent : palette.textDim,
+                              fontVariant: ['tabular-nums'],
+                            }}
+                            className="font-mono text-xs"
                           >
                             {`${cat.weightPercent}%`}
                           </Text>
                         </Pressable>
                         {idx < categories.length - 1 ? (
-                          <View className="h-[1px] bg-white/[0.04] mx-4" />
+                          <View
+                            style={{ height: 1, backgroundColor: palette.hairline }}
+                            className="mx-4"
+                          />
                         ) : null}
                       </View>
                     );
                   })}
-                </View>
+                </TactileCard>
               </View>
             ) : null}
 
@@ -361,34 +429,38 @@ export default function QuickLogModal() {
                   value={examTitle}
                   onChangeText={setExamTitle}
                   placeholder="Exam or deadline title"
-                  placeholderTextColor={colors.textDim}
-                  className="bg-[#13171E] rounded-xl px-4 py-3.5 font-sans text-[15px] text-text-primary"
+                  placeholderTextColor={palette.textDim}
+                  style={[inputWellStyle, { color: palette.textPrimary }]}
+                  className="rounded-xl px-4 py-3.5 font-sans text-[15px]"
                 />
 
                 <TextInput
                   value={examDateTime}
                   onChangeText={setExamDateTime}
                   placeholder="2026-03-24 10:00"
-                  placeholderTextColor={colors.textDim}
-                  style={{ fontVariant: ['tabular-nums'] }}
-                  className="bg-[#13171E] rounded-xl px-4 py-3.5 font-mono text-[15px] text-text-primary"
+                  placeholderTextColor={palette.textDim}
+                  style={[
+                    inputWellStyle,
+                    { color: palette.textPrimary, fontVariant: ['tabular-nums'] },
+                  ]}
+                  className="rounded-xl px-4 py-3.5 font-mono text-[15px]"
                 />
 
-                <View className="bg-[#13171E] rounded-xl p-1 flex-row gap-1">
+                <View style={inputWellStyle} className="rounded-xl p-1 flex-row gap-1">
                   {EFFORT_OPTIONS.map((opt) => {
                     const active = effort === opt.value;
                     return (
                       <Pressable
                         key={opt.value}
                         onPress={() => setEffort(opt.value)}
-                        className={`flex-1 py-2.5 rounded-lg items-center justify-center ${
-                          active ? 'bg-[#1E2532]' : 'active:bg-[#1B212C]'
-                        }`}
+                        style={active ? switchThumbStyle : undefined}
+                        className="flex-1 py-2.5 rounded-lg items-center justify-center active:opacity-75"
                       >
                         <Text
-                          className={`font-sans-medium text-xs ${
-                            active ? 'text-accent' : 'text-text-muted'
-                          }`}
+                          style={{
+                            color: active ? palette.accent : palette.textMuted,
+                          }}
+                          className="font-sans-medium text-xs"
                         >
                           {opt.label}
                         </Text>
@@ -401,21 +473,21 @@ export default function QuickLogModal() {
 
             {mode === 'mistake' ? (
               <View className="gap-4">
-                <View className="bg-[#13171E] rounded-xl p-1 flex-row gap-1">
+                <View style={inputWellStyle} className="rounded-xl p-1 flex-row gap-1">
                   {SOURCE_OPTIONS.map((src) => {
                     const active = mistakeSource === src;
                     return (
                       <Pressable
                         key={src}
                         onPress={() => setMistakeSource(src)}
-                        className={`flex-1 py-2.5 rounded-lg items-center justify-center ${
-                          active ? 'bg-[#1E2532]' : 'active:bg-[#1B212C]'
-                        }`}
+                        style={active ? switchThumbStyle : undefined}
+                        className="flex-1 py-2.5 rounded-lg items-center justify-center active:opacity-75"
                       >
                         <Text
-                          className={`font-sans-medium text-xs ${
-                            active ? 'text-accent' : 'text-text-muted'
-                          }`}
+                          style={{
+                            color: active ? palette.accent : palette.textMuted,
+                          }}
+                          className="font-sans-medium text-xs"
                         >
                           {src}
                         </Text>
@@ -433,14 +505,14 @@ export default function QuickLogModal() {
                           <Pressable
                             key={tag}
                             onPress={() => setErrorTag(tag)}
-                            className={`flex-1 py-3 rounded-xl items-center justify-center ${
-                              active ? 'bg-[#1E2532]' : 'bg-[#13171E] active:bg-[#1B212C]'
-                            }`}
+                            style={active ? keycapActiveStyle : keycapInactiveStyle}
+                            className="flex-1 py-3 rounded-xl items-center justify-center active:opacity-75"
                           >
                             <Text
-                              className={`font-sans-medium text-xs ${
-                                active ? 'text-accent' : 'text-text-muted'
-                              }`}
+                              style={{
+                                color: active ? palette.accent : palette.textMuted,
+                              }}
+                              className="font-sans-medium text-xs"
                             >
                               {tag}
                             </Text>
@@ -455,27 +527,48 @@ export default function QuickLogModal() {
                   value={mistakeSummary}
                   onChangeText={setMistakeSummary}
                   placeholder="What went wrong?"
-                  placeholderTextColor={colors.textDim}
-                  className="bg-[#13171E] rounded-xl px-4 py-3.5 font-sans text-[15px] text-text-primary"
+                  placeholderTextColor={palette.textDim}
+                  style={[inputWellStyle, { color: palette.textPrimary }]}
+                  className="rounded-xl px-4 py-3.5 font-sans text-[15px]"
                 />
               </View>
             ) : null}
 
             {errorMsg ? (
-              <Text className="font-sans text-xs text-status-at-risk px-1">
+              <Text style={{ color: palette.atRisk }} className="font-sans text-xs px-1">
                 {errorMsg}
               </Text>
             ) : null}
           </View>
         </ScrollView>
 
-        {/* Thumb-Zone Save Action */}
+        {/* Signal Orange Physical Keycap CTA */}
         <View className="px-6 pb-4 pt-2">
           <Pressable
             onPress={() => void handleSave()}
-            className="w-full bg-accent rounded-xl py-4 items-center justify-center active:bg-accent-secondary"
+            style={{
+              backgroundColor: palette.accent,
+              borderWidth: 1,
+              borderColor: palette.accent,
+              borderTopColor: 'rgba(255,255,255,0.28)',
+              ...(isDark
+                ? {}
+                : {
+                    shadowColor: palette.accent,
+                    shadowOpacity: 0.25,
+                    shadowRadius: 8,
+                    shadowOffset: { width: 0, height: 3 },
+                    elevation: 3,
+                  }),
+            }}
+            className="w-full rounded-xl py-4 items-center justify-center active:opacity-80"
           >
-            <Text className="font-sans-semibold text-[15px] text-bg">Save</Text>
+            <Text
+              style={{ color: palette.onAccent }}
+              className="font-sans-semibold text-[15px]"
+            >
+              Save
+            </Text>
           </Pressable>
         </View>
       </KeyboardAvoidingView>
