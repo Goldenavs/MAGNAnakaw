@@ -1,8 +1,9 @@
 import { type Href, Tabs, usePathname, useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookOpen, Calendar, Gauge, Plus, SlidersHorizontal } from 'lucide-react-native';
 import { LedDot } from '@/components/ui/LedDot';
+import { TactilePressable } from '@/components/ui/TactileCard';
 import { useTheme } from '@/theme/useTheme';
 
 const TAB_META = [
@@ -57,14 +58,15 @@ function HardwareInstrumentRail() {
         const Icon = tab.Icon;
 
         return (
-          <Pressable
+          <TactilePressable
             key={tab.name}
+            scaleTo={0.94}
             onPress={() => {
               if (!focused) {
                 router.navigate(tab.href);
               }
             }}
-            className="flex-1 py-1 items-center justify-center active:opacity-70"
+            className="flex-1 py-1 items-center justify-center"
           >
             <Icon
               size={20}
@@ -80,11 +82,12 @@ function HardwareInstrumentRail() {
             <View className="mt-1 h-2 items-center justify-center">
               {focused ? <LedDot color={palette.accent} size={4} halo /> : null}
             </View>
-          </Pressable>
+          </TactilePressable>
         );
       })}
 
-      <Pressable
+      <TactilePressable
+        scaleTo={0.92}
         onPress={() => router.push('/quick-log' as Href)}
         accessibilityLabel="Quick Log"
         style={{
@@ -102,10 +105,10 @@ function HardwareInstrumentRail() {
                 elevation: 3,
               }),
         }}
-        className="w-11 h-11 ml-1 rounded-xl items-center justify-center active:opacity-80"
+        className="w-11 h-11 ml-1 rounded-xl items-center justify-center"
       >
         <Plus size={20} strokeWidth={2.25} color={palette.onAccent} />
-      </Pressable>
+      </TactilePressable>
     </View>
   );
 }
@@ -113,7 +116,7 @@ function HardwareInstrumentRail() {
 export default function TabsLayout() {
   return (
     <Tabs
-      screenOptions={{ headerShown: false }}
+      screenOptions={{ headerShown: false, animation: 'fade' }}
       tabBar={() => <HardwareInstrumentRail />}
     >
       <Tabs.Screen name="index" />

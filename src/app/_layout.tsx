@@ -5,6 +5,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Syne_700Bold, Syne_800ExtraBold } from '@expo-google-fonts/syne';
 import {
   BricolageGrotesque_400Regular,
@@ -79,13 +80,16 @@ export default function RootLayout() {
   }
 
   return (
-    <>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: palette.background }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: palette.background },
-          animation: 'fade_from_bottom',
+          animation: 'slide_from_right',
+          animationDuration: 260,
+          gestureEnabled: true,
+          fullScreenGestureEnabled: true,
         }}
       >
         <Stack.Screen name="(tabs)" />
@@ -94,6 +98,7 @@ export default function RootLayout() {
           options={{
             presentation: 'modal',
             animation: 'slide_from_bottom',
+            gestureEnabled: true,
           }}
         />
         <Stack.Screen name="subject/[code]" />
@@ -102,6 +107,6 @@ export default function RootLayout() {
         <Stack.Screen name="quiz/[id]" />
         <Stack.Screen name="settings" />
       </Stack>
-    </>
+    </GestureHandlerRootView>
   );
 }

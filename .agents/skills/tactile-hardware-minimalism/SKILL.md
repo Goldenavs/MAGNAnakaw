@@ -72,3 +72,13 @@ Consume via `const { mode, isDark, palette } = useTheme();`.
 - **`SegmentSwitch`**: Recessed mechanical track (`palette.well`) with a raised tactile thumb block (`palette.elevated` in dark, `palette.surface` in light) and subtle top bevel.
 - **Physical Keycap Buttons**: Primary CTAs use `palette.accent` (`#FF6B00`) with a subtle `1px` top highlight (`rgba(255,255,255,0.28)`), crisp `palette.onAccent` (`#FFFFFF`) label/icon, and `active:opacity-80` tactile feedback.
 - **`ScreenHeader` & `Rule`**: Theme-aware header and `1px` structural divider (`palette.hairline` or `palette.border` when `strong`).
+
+## 5. Motion & Chassis Texture
+
+- **`ChassisBackground`**: Wrap every screen root in `<ChassisBackground>` instead of a flat solid `<View>`. It renders `palette.background` overlaid with a `pointerEvents="none"` SVG precision `16px` micro-dot matrix (`r="0.85"`, `5.5%` opacity) and a subtle top-center ambient specular sheen so the surface reads like bead-blasted anodized aluminum (dark) or matte ceramic (light).
+- **Navigation Transitions**: Root `Stack` is wrapped in `<GestureHandlerRootView>` with smooth `slide_from_right` (`260ms`, `gestureEnabled`, `fullScreenGestureEnabled`) so back navigation never teleports; modal routes (`quick-log`) use `slide_from_bottom`; bottom `Tabs` use `animation: 'fade'`.
+- **Restrained Hardware Springs**: Motion is crisp and mechanical — never bouncy or gimmicky:
+  - `TactilePressable` / `TactileCard` (`onPress`): physical press-down detent (`scale: 0.985` via `withSpring({ damping: 22, stiffness: 320, mass: 0.65 })`).
+  - `SegmentSwitch`: measured physical sliding thumb block (`withSpring({ damping: 22, stiffness: 280, mass: 0.7 })`).
+  - `VernierMeter`: `220ms` `withTiming` segment illumination and micro-scale transition.
+  - `LedDot`: optional `pulse` prop gently breathes the outer halo (`0.15 <-> 0.40` opacity) for active hero/alert indicators.
