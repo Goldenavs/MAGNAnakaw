@@ -30,6 +30,7 @@ import type {
   SemesterCode,
   Subject,
   TermKind,
+  ThemeMode,
   UpdateAcademicEventPatch,
   UpdateAppSettingsPatch,
   UpdateAssessmentPatch,
@@ -173,6 +174,7 @@ interface AppSettingsRow {
   target_cum_gwa: number;
   grade_mode: GradeMode;
   reminder_offsets_json: string;
+  theme_mode?: ThemeMode;
 }
 
 function mapSubject(row: SubjectRow): Subject {
@@ -339,6 +341,7 @@ function mapAppSettings(row: AppSettingsRow): AppSettings {
     targetCumGwa: row.target_cum_gwa,
     gradeMode: row.grade_mode,
     reminderOffsetsMinutes: parseReminderOffsets(row.reminder_offsets_json),
+    themeMode: row.theme_mode === 'light' ? 'light' : 'dark',
   };
 }
 
@@ -1385,6 +1388,7 @@ export function getAppSettings(db: SQLiteDatabase = getDb()): AppSettings {
       targetCumGwa: 4.6,
       gradeMode: 'projected',
       reminderOffsetsMinutes: [10080, 4320, 1440, 120],
+      themeMode: 'dark',
     };
   }
   return mapAppSettings(row);
@@ -1398,21 +1402,24 @@ export function updateAppSettings(
   const nextTargetCumGwa = patch.targetCumGwa ?? current.targetCumGwa;
   const nextGradeMode = patch.gradeMode ?? current.gradeMode;
   const nextOffsets = patch.reminderOffsetsMinutes ?? current.reminderOffsetsMinutes;
+  const nextThemeMode: ThemeMode = patch.themeMode ?? current.themeMode;
 
   db.runSync(
-    `INSERT INTO app_settings (id, target_cum_gwa, grade_mode, reminder_offsets_json)
-     VALUES (1, ?, ?, ?)
+    `INSERT INTO app_settings (id, target_cum_gwa, grade_mode, reminder_offsets_json, theme_mode)
+     VALUES (1, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        target_cum_gwa = excluded.target_cum_gwa,
        grade_mode = excluded.grade_mode,
-       reminder_offsets_json = excluded.reminder_offsets_json`,
-    [nextTargetCumGwa, nextGradeMode, JSON.stringify(nextOffsets)]
+       reminder_offsets_json = excluded.reminder_offsets_json,
+       theme_mode = excluded.theme_mode`,
+    [nextTargetCumGwa, nextGradeMode, JSON.stringify(nextOffsets), nextThemeMode]
   );
 
   return {
     targetCumGwa: nextTargetCumGwa,
     gradeMode: nextGradeMode,
     reminderOffsetsMinutes: nextOffsets,
+    themeMode: nextThemeMode,
   };
 }
 
@@ -1677,15 +1684,19 @@ export function importAllTables(
       targetCumGwa: 4.6,
       gradeMode: 'projected' as const,
       reminderOffsetsMinutes: [10080, 4320, 1440, 120],
+      themeMode: 'dark' as const,
     };
+    const restoredThemeMode: ThemeMode =
+      settings.themeMode === 'light' ? 'light' : 'dark';
 
     db.runSync(
-      `INSERT INTO app_settings (id, target_cum_gwa, grade_mode, reminder_offsets_json)
-       VALUES (1, ?, ?, ?)`,
+      `INSERT INTO app_settings (id, target_cum_gwa, grade_mode, reminder_offsets_json, theme_mode)
+       VALUES (1, ?, ?, ?, ?)`,
       [
         settings.targetCumGwa,
         settings.gradeMode,
         JSON.stringify(settings.reminderOffsetsMinutes),
+        restoredThemeMode,
       ]
     );
   });

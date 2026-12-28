@@ -20,7 +20,7 @@ import {
 } from '@expo-google-fonts/ibm-plex-mono';
 import { configureNotifications } from '@/services';
 import { useAcademicStore } from '@/stores/useAcademicStore';
-import { colors } from '@/theme/tokens';
+import { useTheme } from '@/theme/useTheme';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -38,6 +38,7 @@ export default function RootLayout() {
     IBMPlexMono_700Bold,
   });
   const [bootReady, setBootReady] = useState(false);
+  const { isDark, palette } = useTheme();
 
   useEffect(() => {
     let active = true;
@@ -79,11 +80,11 @@ export default function RootLayout() {
 
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: colors.background },
+          contentStyle: { backgroundColor: palette.background },
           animation: 'fade_from_bottom',
         }}
       >

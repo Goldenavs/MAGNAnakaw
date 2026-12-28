@@ -1,11 +1,12 @@
 import { Pressable, Text, View } from 'react-native';
+import { useTheme } from '@/theme/useTheme';
 
-interface SegmentOption<T extends string> {
+export interface SegmentOption<T extends string> {
   value: T;
   label: string;
 }
 
-interface SegmentSwitchProps<T extends string> {
+export interface SegmentSwitchProps<T extends string> {
   options: readonly SegmentOption<T>[];
   value: T;
   onChange: (next: T) => void;
@@ -18,22 +19,47 @@ export function SegmentSwitch<T extends string>({
   onChange,
   className = '',
 }: SegmentSwitchProps<T>) {
+  const { isDark, palette } = useTheme();
+
   return (
-    <View className={`flex-row bg-surface rounded-xl p-1 ${className}`}>
+    <View
+      style={{
+        backgroundColor: palette.well,
+        borderWidth: 1,
+        borderColor: palette.border,
+      }}
+      className={`flex-row rounded-xl p-1 ${className}`}
+    >
       {options.map((opt) => {
         const active = opt.value === value;
         return (
           <Pressable
             key={opt.value}
             onPress={() => onChange(opt.value)}
-            className={`flex-1 py-2 rounded-lg items-center justify-center ${
-              active ? 'bg-[#1E2532]' : ''
-            }`}
+            style={
+              active
+                ? {
+                    backgroundColor: isDark ? palette.elevated : palette.surface,
+                    borderWidth: 1,
+                    borderColor: palette.border,
+                    borderTopColor: palette.specular,
+                    ...(isDark
+                      ? {}
+                      : {
+                          shadowColor: '#141619',
+                          shadowOpacity: 0.07,
+                          shadowRadius: 4,
+                          shadowOffset: { width: 0, height: 1 },
+                          elevation: 1,
+                        }),
+                  }
+                : { borderWidth: 1, borderColor: 'transparent' }
+            }
+            className="flex-1 py-2 rounded-lg items-center justify-center"
           >
             <Text
-              className={`font-sans-medium text-sm ${
-                active ? 'text-text-primary' : 'text-text-muted'
-              }`}
+              style={{ color: active ? palette.textPrimary : palette.textMuted }}
+              className="font-sans-medium text-sm"
             >
               {opt.label}
             </Text>
